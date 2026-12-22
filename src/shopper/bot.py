@@ -134,8 +134,9 @@ def check_keyboard(result: CompareResult, rid: str) -> InlineKeyboardMarkup | No
     return InlineKeyboardMarkup(rows) if rows else None
 
 
-def list_keyboard(items) -> InlineKeyboardMarkup:
-    """One row per line: "2 −", "2 +", "Remove 2" (keyed by the line's text), then Compare and Clear."""
+def list_keyboard(items, previous: int = 0) -> InlineKeyboardMarkup:
+    """One row per line: "2 −", "2 +", "Remove 2" (keyed by the line's text), then Compare and Clear.
+    ``previous``: lines in the list before it was last cleared or replaced; adds a button to bring it back."""
     n = min(len(items), LIST_BUTTONS)
     rows = [[InlineKeyboardButton(f"{i + 1}  −", callback_data=f"lq:{i}:{line_tag(items[i].query)}:-1"),
              InlineKeyboardButton(f"{i + 1}  +", callback_data=f"lq:{i}:{line_tag(items[i].query)}:1"),
@@ -144,6 +145,8 @@ def list_keyboard(items) -> InlineKeyboardMarkup:
     if items:
         rows.append([InlineKeyboardButton("Compare the list", callback_data="cmp"),
                      InlineKeyboardButton("Clear the list", callback_data="clr")])
+    if previous:
+        rows.append([InlineKeyboardButton(f"Bring back the previous list ({previous})", callback_data="ul")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -325,7 +328,7 @@ def build_bot(core: App) -> Application:
                 await waiting.delete()
             except Exception:
                 pass
-        core.last_rid[update.effective_chat.id] = rid
+        core.set_last(update.effective_chat.id, rid)
         await reply(update, core.chat_text(rid), result_keyboard(core, result, rid), html=True)
         if result.best and not any(r.needs_pick for r in result.items) and len(result.best.platforms) > 1:
             for text, markup in order_messages(core, result, rid):
@@ -345,9 +348,9 @@ def build_bot(core: App) -> Application:
         text = ("\n".join(f"{i + 1}. {it.qty} × {it.query}\n    {entry_of(it).summary()}" for i, it in enumerate(items))
                 or "The list is empty. Add lines with /add, or press Save as my list under a result.")
         if edit and update.callback_query:
-            await safe_edit(update.callback_query, text[:TG_LIMIT], list_keyboard(items))
+            await safe_edit(update.callback_query, text[:TG_LIMIT], list_keyboard(items, len(core.previous_list())))
         else:
-            await reply(update, text, list_keyboard(items))
+            await reply(update, text, list_keyboard(items, len(core.previous_list())))
 
     async def show_watches(update: Update, edit: bool = False) -> None:
         rows = core.store.list_watches(update.effective_chat.id)
@@ -477,6 +480,9 @@ def build_bot(core: App) -> Application:
         elif kind == "clr":
             core.clear_list()
             await query.answer("List cleared")
+            await show_list(update, edit=True)
+        elif kind == "ul":
+            await query.answer("The previous list is back" if core.undo_list() else "There is no previous list")
             await show_list(update, edit=True)
         elif kind in ("cf", "dn"):
             await on_check(update, query, kind, rest)
@@ -682,7 +688,7 @@ def build_bot(core: App) -> Application:
     async def clear(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         if ok(update):
             core.clear_list()
-            await reply(update, "List cleared.")
+            await show_list(update)  # empty, with a button to bring the list back
 
     async def compare_saved(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         if not ok(update):
@@ -822,7 +828,7 @@ def build_bot(core: App) -> Application:
 
     async def push(update: Update, ctx: ContextTypes.DEFAULT_TYPE) -> None:
         if ok(update):
-            await push_rid(update, core.last_rid.get(update.effective_chat.id))
+            await push_rid(update, core.last(update.effective_chat.id))
 
     bot.add_handler(CommandHandler(["start", "help"], start))
     bot.add_handler(CommandHandler("push", push))
@@ -849,8 +855,11 @@ async def watch_loop(core: App, bot: Application, interval_s: float, first_delay
     while True:
         try:
             for alert in await check_watches(core):
-                await bot.bot.send_message(alert.chat_id, alert.text, disable_web_page_preview=True,
-                                           reply_markup=alert_keyboard(alert))
+                try:  # one message that fails must not lose the alerts after it
+                    await bot.bot.send_message(alert.chat_id, alert.text, disable_web_page_preview=True,
+                                               reply_markup=alert_keyboard(alert))
+                except Exception:
+                    log.exception("could not send the alert for watch %s", alert.watch_id)
         except Exception:
             log.exception("watch check failed")
         await asyncio.sleep(interval_s)

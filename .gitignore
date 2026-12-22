@@ -7,3 +7,4 @@ __pycache__/
 # Browser profile, captures and price DB live outside the repo (~/.shopper) but guard anyway
 .shopper/
 *.sqlite3
+.coverage

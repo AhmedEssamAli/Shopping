@@ -39,6 +39,7 @@ class Settings:
     web_base_url: str = "http://127.0.0.1:8765"
     web_token: str = ""
     watch_interval_hours: float = 6.0
+    backup_dir: Path | None = None  # where daily copies of the database go; None = <home>/backups
     browser_tabs: int = 4  # most Shopping Chrome tabs open at once (many Instashop shops)
 
     @property
@@ -52,6 +53,10 @@ class Settings:
     @property
     def db_path(self) -> Path:
         return self.home / "shopper.sqlite3"
+
+    @property
+    def backups(self) -> Path:
+        return self.backup_dir or self.home / "backups"
 
     def enabled(self) -> list[PlatformConfig]:
         return [p for p in self.platforms.values() if p.enabled and p.status != "pending"]
@@ -127,5 +132,6 @@ def load_settings(platforms_file: Path | None = None) -> Settings:
         web_base_url=(env("WEB_BASE_URL", "") or f"http://{env('WEB_HOST', '127.0.0.1')}:{env('WEB_PORT', '8765')}").rstrip("/"),
         web_token=env("WEB_TOKEN", "") or _saved_token(home),
         watch_interval_hours=float(env("WATCH_INTERVAL_HOURS", "6")),
+        backup_dir=Path(env("BACKUP_DIR", "")).expanduser() if env("BACKUP_DIR", "").strip() else None,
         browser_tabs=max(int(env("BROWSER_TABS", "4")), 1),
     )

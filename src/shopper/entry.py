@@ -52,6 +52,10 @@ TYPES = [
 
 # Words that are a product line, not a product: "Nescafe classic" is the item, not "classic".
 _COUNT_WORDS = {"pcs", "pc", "piece", "pieces"}
+# Type words that are also products. At the end of a line they name the item: in "feta cheese" the
+# item is feta cheese, in "cheese crackers" cheese is the type.
+_NOUNS = {"cheese", "ketchup", "honey", "lemon", "orange", "apple", "mango", "banana", "coconut", "chocolate", "mint",
+          "strawberry", "oat", "almond", "chili"}
 _GRADES = {"classic", "gold", "original", "light", "zero", "diet", "decaf"}
 
 
@@ -131,6 +135,8 @@ def read_entry(text: str, qty: int = 1, brands: list[str] | None = None) -> Entr
     brand, left = _find((brands or []) + BRANDS, rest)
     rest = left or rest  # "Nescafe 200g": the brand is the item too
     kind, left = _find(TYPES, rest)
+    if left and kind in _NOUNS and rest.lower().endswith(f" {kind}"):
+        kind, left = _find([t for t in TYPES if t not in _NOUNS], rest)  # "white cheese": white is the type
     if left:  # "cheese" alone is the item, not a type
         rest = left
     else:

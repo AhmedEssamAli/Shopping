@@ -1,9 +1,13 @@
-"""SQLite: price history, saved comparison pages, and each Telegram chat's list."""
+"""SQLite: price history, comparisons, lists, watches and settings, with daily backups.
+
+Every change that replaces rows runs in one transaction, so a crash cannot leave half a list."""
 from __future__ import annotations
 
+import json
 import secrets
 import sqlite3
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from .models import ItemRequest, Offer, now_utc
@@ -18,11 +22,27 @@ CREATE TABLE IF NOT EXISTS lists (chat_id INTEGER, pos INTEGER, query TEXT, qty 
 CREATE TABLE IF NOT EXISTS prefs (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS named_lists (name TEXT, pos INTEGER, query TEXT, qty INTEGER);
 CREATE TABLE IF NOT EXISTS events (at TEXT, kind TEXT, rid TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, at TEXT, data TEXT);
 CREATE TABLE IF NOT EXISTS watches (
   id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, query TEXT, target REAL,
   last_price REAL, last_platform TEXT, last_url TEXT, checked_at TEXT
 );
 """
+
+
+
+def copy_database(source: sqlite3.Connection, path: Path) -> None:
+    """SQLite's own online copy: consistent even while another process writes."""
+    target = sqlite3.connect(path)
+    try:
+        source.backup(target)
+    finally:
+        target.close()
+
+
+def backups(folder: Path) -> list[Path]:
+    """Daily backups, newest first."""
+    return sorted(folder.glob("shopper-????-??-??.sqlite3"), reverse=True)
 
 
 @dataclass
@@ -42,11 +62,16 @@ class Store:
         path.parent.mkdir(parents=True, exist_ok=True)
         # One asyncio thread uses this; TestClient and uvicorn may hand calls to another thread.
         self.db = sqlite3.connect(path, check_same_thread=False)
+        # The CLI and `shopper serve` can write at the same time: wait for the other one, and let
+        # readers work during a write.
+        self.db.execute("PRAGMA busy_timeout=10000")
+        self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript(SCHEMA)
-        try:  # added after the first release
-            self.db.execute("ALTER TABLE results ADD COLUMN summary TEXT")
-        except sqlite3.OperationalError:
-            pass
+        for column in ("summary", "lines"):  # added after the first release
+            try:
+                self.db.execute(f"ALTER TABLE results ADD COLUMN {column} TEXT")
+            except sqlite3.OperationalError:
+                pass
 
     def pref(self, key: str) -> str | None:
         row = self.db.execute("SELECT value FROM prefs WHERE key=?", (key,)).fetchone()
@@ -81,9 +106,49 @@ class Store:
         self.db.commit()
         return rid
 
-    def update_result(self, rid: str, html: str, summary: str | None = None) -> None:
-        self.db.execute("UPDATE results SET html=?, summary=COALESCE(?, summary) WHERE id=?", (html, summary, rid))
+    def update_result(self, rid: str, html: str, summary: str | None = None,
+                      lines: list[ItemRequest] | None = None) -> None:
+        """``lines``: the shopping lines, kept as long as the page so "Buy again" always works."""
+        kept = json.dumps([[r.query, r.qty] for r in lines], ensure_ascii=False) if lines is not None else None
+        self.db.execute("UPDATE results SET html=?, summary=COALESCE(?, summary), lines=COALESCE(?, lines) WHERE id=?",
+                        (html, summary, kept, rid))
         self.db.commit()
+
+    def result_lines(self, rid: str) -> list[ItemRequest]:
+        row = self.db.execute("SELECT lines FROM results WHERE id=?", (rid,)).fetchone()
+        return [ItemRequest(q, n) for q, n in json.loads(row[0])] if row and row[0] else []
+
+    # Open comparisons, kept for some days so a restart does not close them (see saved.py).
+    def save_snapshot(self, rid: str, data: str) -> None:
+        self.db.execute("INSERT OR REPLACE INTO snapshots VALUES (?,?,?)", (rid, now_utc().isoformat(), data))
+        self.db.commit()
+
+    def has_snapshot(self, rid: str) -> bool:
+        return self.db.execute("SELECT 1 FROM snapshots WHERE id=?", (rid,)).fetchone() is not None
+
+    def get_snapshot(self, rid: str) -> str | None:
+        row = self.db.execute("SELECT data FROM snapshots WHERE id=?", (rid,)).fetchone()
+        return row[0] if row else None
+
+    def prune_snapshots(self, days: int) -> None:
+        self.db.execute("DELETE FROM snapshots WHERE at < ?", ((now_utc() - timedelta(days=days)).isoformat(),))
+        self.db.commit()
+
+    # Backups
+    def backup(self, folder: Path, keep: int = 14) -> Path:
+        """A complete copy of the database, one per day; the newest ``keep`` stay. Safe while shopper runs."""
+        folder.mkdir(parents=True, exist_ok=True)
+        out = folder / f"shopper-{datetime.now():%Y-%m-%d}.sqlite3"
+        part = out.with_suffix(".part")  # a crash during the copy must not leave a broken backup under a good name
+        part.unlink(missing_ok=True)
+        copy_database(self.db, part)
+        part.replace(out)
+        for old in backups(folder)[keep:]:
+            old.unlink()
+        return out
+
+    def intact(self) -> bool:
+        return self.db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
 
     def recent_results(self, limit: int = 5) -> list[tuple[str, str, str]]:
         """(id, created_at, summary) of the latest comparisons, newest first."""
@@ -126,9 +191,15 @@ class Store:
         if not 0 <= index < len(items):
             return False
         del items[index]
-        self.clear_list(chat_id)
-        self.add_to_list(chat_id, items)
+        self.replace_list(chat_id, items)
         return True
+
+    def replace_list(self, chat_id: int, items: list[ItemRequest]) -> None:
+        """Swap the whole list in one transaction: after a crash you have the old list or the new one."""
+        with self.db:
+            self.db.execute("DELETE FROM lists WHERE chat_id=?", (chat_id,))
+            self.db.executemany("INSERT INTO lists VALUES (?,?,?,?)",
+                                [(chat_id, i, it.query, it.qty) for i, it in enumerate(items)])
 
     def clear_list(self, chat_id: int) -> None:
         self.db.execute("DELETE FROM lists WHERE chat_id=?", (chat_id,))

@@ -343,6 +343,9 @@ button.small{min-height:38px;padding:6px 16px;font-size:14px}.rowactions{display
 .steps li{display:flex;align-items:center;gap:8px}.steps b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:999px;
 border:2px solid var(--line);font-size:13px;font-family:var(--head)}.steps .on{color:var(--ink);font-weight:600}
 .steps .on b{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.steps .done b{border-color:var(--primary);color:var(--primary)}
+details.more{margin-top:10px}details.more>summary{cursor:pointer;padding:12px 0;font-weight:600;color:var(--primary)}
+@media (min-width:621px){table.oneshop{table-layout:fixed}}
+button[aria-busy]{opacity:.7;cursor:progress}
 .eyebrow{display:inline-block;font-size:13px;font-weight:600;color:var(--primary);background:var(--soft);border-radius:999px;padding:3px 12px;margin-bottom:12px}
 """
 
@@ -358,11 +361,20 @@ def steps_html(current: int) -> str:
         for k, name in enumerate(STEPS, 1)) + "</ol>"
 
 
+# On every page: a form is sent once (a double tap must not search or order twice), and a search says so.
+BUSY_SCRIPT = ("<script>addEventListener('submit',e=>{const f=e.target;if(f.dataset.busy){e.preventDefault();return}"
+               "f.dataset.busy=1;const b=e.submitter;if(b&&/compare|research|refresh|push/.test(b.formAction||f.action)){"
+               "b.dataset.was=b.textContent;b.textContent=/push/.test(f.action)?'Adding to the cart…':'Searching the shops…';"
+               "b.setAttribute('aria-busy','true')}});"
+               "addEventListener('pageshow',e=>{if(e.persisted)document.querySelectorAll('form').forEach(f=>{delete f.dataset.busy;"
+               "f.querySelectorAll('[aria-busy]').forEach(b=>{b.textContent=b.dataset.was;b.removeAttribute('aria-busy')})})})</script>")
+
+
 def page(title: str, body: str, header: str = "") -> str:
     """``header``: inner HTML of the basil top band (title and summary)."""
     top = f"<div class=top><div class=in>{header}</div></div>" if header else ""
     return (f"<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
-            f"<title>{escape(title)}</title>{FONTS}<style>{CSS}</style></head><body>{top}<main>{body}</main></body></html>")
+            f"<title>{escape(title)}</title>{FONTS}<style>{CSS}</style></head><body>{top}<main>{body}</main>{BUSY_SCRIPT}</body></html>")
 
 
 def _button(action: str | None, q: str, text: str, fields: dict, cls: str = "link") -> str:
@@ -456,9 +468,19 @@ def _plan_html(result: CompareResult, prop: Proposal, settings: Settings, adapte
     if single and single is not prop and single.total > prop.total and not single.missing:
         saving = (f"<p class=saving>You save <b>{_egp(single.total - prop.total)}</b> against buying everything at "
                   f"{escape(label(settings, single.platforms[0]))} ({_egp(single.total)}).</p>")
+    unknown = [label(settings, p) for p in prop.platforms if p in result.unverified_fees]
+    fee_note = (f"<p class='notice small'><b>Fees not known</b> for {escape(' and '.join(unknown))}, so they count as 0 here. "
+                "The real total can be higher.</p>") if unknown else ""
     return (f"<div class=head><h2 id=plan>Best plan</h2>{_tag(prop.total, big=True)}</div>"
-            f"<p class='muted small'>{escape(shops)}, {split}</p>{saving}{missing}"
+            f"<p class='muted small'>{escape(shops)}, {split}</p>{saving}{fee_note}{missing}"
             f"{_order_cards(result, prop, settings, adapters, base, q, state or {})}<!--cart-push-->")
+
+
+FOLD_AFTER = 4  # shops shown per item and in the one-shop table; the rest fold away (19 shops made 25 phone screens)
+
+
+def _more(inner: str, n: int) -> str:
+    return f"<details class=more><summary>Show {n} more shop{'s' if n != 1 else ''}</summary>{inner}</details>" if n > 0 else ""
 
 
 def _one_shop_html(result: CompareResult, settings: Settings, base: str | None = None, q: str = "") -> str:
@@ -489,9 +511,11 @@ def _one_shop_html(result: CompareResult, settings: Settings, base: str | None =
         rows.append(f"<tr class='{'full' if not p.missing else 'partial'}'><th scope=row>{escape(label(settings, shop))}{only}</th>"
                     f"<td class=num>{p.total:,.2f}</td><td>{have} of {n}<span class='muted small'> · {exact} exact</span></td>"
                     f"<td class=num>{p.fees_total:,.2f}</td><td class=num>{vs}</td><td>{miss}</td></tr>")
-    return (f"<h2>If you buy everything in one shop</h2><div class=panel>{lead}<div class=tablewrap><table class=oneshop>"
-            f"<thead><tr><th>Shop</th><th>Total</th><th>Items</th><th>Fees</th><th>vs plan</th><th>Missing</th></tr></thead>"
-            f"<tbody>{''.join(rows)}</tbody></table></div><p class='muted small'>Totals include the fees shopper knows "
+    table = lambda some: (  # noqa: E731
+        "<div class=tablewrap><table class=oneshop><thead><tr><th>Shop</th><th>Total</th><th>Items</th><th>Fees</th>"
+        f"<th>vs plan</th><th>Missing</th></tr></thead><tbody>{''.join(some)}</tbody></table></div>")
+    return (f"<h2>If you buy everything in one shop</h2><div class=panel>{lead}{table(rows[:FOLD_AFTER])}"
+            f"{_more(table(rows[FOLD_AFTER:]), len(rows) - FOLD_AFTER)}<p class='muted small'>Totals include the fees shopper knows "
             f"(see the notes). Shops that miss items are cheaper only because they sell less.</p></div>")
 
 
@@ -670,7 +694,8 @@ def _line_html(result: CompareResult, settings: Settings, i: int, base: str | No
         conf = f" <span class='conf {confidence_label(r.confidence)}'>match {confidence_label(r.confidence)}</span>" if r.confidence is not None else ""
         state = (f"<span class=ask>{conf} Right product? {_button(base + '/confirm', q, 'Yes', f, 'yes')}"
                  f"{_button(base + '/deny', q, 'No', f, 'no')}</span>")
-    body = f"<ul class=labels>{''.join(labels)}</ul>" if labels else ""
+    shelf = lambda some: f"<ul class=labels>{''.join(some)}</ul>"  # noqa: E731
+    body = shelf(labels[:FOLD_AFTER]) + _more(shelf(labels[FOLD_AFTER:]), len(labels) - FOLD_AFTER) if labels else ""
     miss = f"<p class='missing muted'>Not found at {escape(', '.join(missing))}</p>" if labels and missing else ""
     choose = ""
     if r.cards and not r.pinned:

@@ -131,7 +131,7 @@ async def test_web_push_runs_once_and_history_pages_lose_buttons(tmp_path):
     app = core(tmp_path)
     calls = []
 
-    async def push(result, skip=frozenset()):
+    async def push(result, skip=frozenset(), rid=None):
         calls.append(1)
         return ["Amazon: added: 1 × pouch"]
     app.push_carts = push
@@ -147,11 +147,11 @@ async def test_web_push_runs_once_and_history_pages_lose_buttons(tmp_path):
     assert len(calls) == 1 and "added: 1 × pouch" in first.text
     assert "Added to your carts already" in client.get(f"/r/{rid}?t=k").text
 
-    app.results.clear()  # as after a restart
+    app.store.prune_snapshots(-1); app.results.clear()  # as after 7 days
     old = client.get(f"/r/{rid}?t=k").text
     assert "From history" in old and "This one" not in old and "not this" not in old
     gone = client.post(f"/r/{rid}/pick?t=k", data={"item": 0, "card": "x"})
-    assert gone.status_code == 410 and "Compare the list again" in gone.text and "<html" in gone.text
+    assert gone.status_code == 410 and "Buy again" in gone.text and "<html" in gone.text
 
 
 def test_friendly_404_and_saved_web_token(tmp_path):
@@ -262,7 +262,7 @@ async def test_push_once_across_concurrent_taps(tmp_path):
     app = core(tmp_path)
     calls = []
 
-    async def push(result, skip=frozenset()):
+    async def push(result, skip=frozenset(), rid=None):
         calls.append(1)
         await asyncio.sleep(0.05)
         return ["added"]

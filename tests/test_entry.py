@@ -46,3 +46,11 @@ def test_suggestions_from_listings():
     assert s["brand"] == ["Juhayna", "Almarai", "Lamar"] and s["type"][:2] == ["skimmed", "full cream"]
     assert s["size"] == ["1L", "200ml", "1.5L"]
     assert suggest(names, "")["brand"] == []
+
+
+def test_a_type_word_at_the_end_names_the_item():
+    for text, item, kind in (("feta cheese 500g", "feta cheese", ""), ("white cheese 1kg", "cheese", "white"),
+                             ("cheese crackers", "crackers", "cheese"), ("orange juice 1L", "juice", "orange"),
+                             ("milk full cream 1L", "milk", "full cream")):
+        e = read_entry(text)
+        assert (e.item, e.type) == (item, kind), text

@@ -1,5 +1,7 @@
 # Plan: "Basket" — personal price-comparison and cart agent (Egypt, New Cairo)
 
+> The first plan (October 2026), kept as a record. How it works now: [README](../README.md). What is next: [roadmap](roadmap.md).
+
 ## Context
 
 Ahmed wants one tool. He adds one item or a bulk list (groceries, food, clothes, anything). The tool searches every platform that delivers to New Cairo / 5th Settlement. It returns accurate prices, comparison links and ready-to-buy cart links. For bulk lists it proposes the cheapest plan: one platform, or a split across several. He wants to sign in to each platform once, not every time.

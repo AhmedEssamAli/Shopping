@@ -6,7 +6,7 @@ import re
 from typing import NamedTuple
 
 from .models import ItemRequest, Match
-from .service import compare
+from .service import all_offers, compare
 from .store import Watch
 
 log = logging.getLogger(__name__)
@@ -33,6 +33,7 @@ async def best_exact(app, query: str) -> Match | None:
     """Cheapest exact match for one unit of ``query`` across the enabled platforms."""
     result = await compare([ItemRequest(query, 1)], app.settings, app.adapters, max_orders=1,
                            memory=getattr(app, "memory", None))
+    app.store.record_offers(all_offers(result))  # watches are the steadiest source of price history
     exact = [m for m in result.items[0].matches.values() if m and m.exact]
     return min(exact, key=lambda m: m.offer.price) if exact else None
 

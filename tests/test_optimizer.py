@@ -110,3 +110,26 @@ def test_small_order_fee():
     assert f.fees_for(86.75) == 30  # your checkout: delivery 25 + small order fee 5
     known = PlatformFees(delivery_fee=25, small_order_fee=5, small_order_below=100)
     assert known.fees_for(86.75) == 30 and known.fees_for(120) == 25
+
+
+def test_many_shops_plan_fast_and_as_well_as_trying_every_set(monkeypatch):
+    import random
+    import time
+
+    import shopper.optimizer as opt
+    from shopper.models import Match, Offer
+
+    rnd = random.Random(7)
+
+    def basket(n):
+        level = [rnd.uniform(0.85, 1.2) for _ in range(n)]
+        return {f"p{p}": {i: Match(ItemRequest("x"), Offer(f"p{p}", "x", 100 * (i + 1) * level[p] * rnd.uniform(0.85, 1.15), "u"), 90, True)
+                          for i in range(8) if rnd.random() < 0.7} for p in range(n)}
+    m = basket(34)
+    fees = {p: PlatformFees(delivery_fee=rnd.choice([0, 20, 40]), min_order=rnd.choice([0, 150])) for p in m}
+    quick = opt.optimise(m, 8, fees, 3)[0]
+    t = time.perf_counter()
+    opt.optimise(basket(100), 8, {}, 3)
+    assert time.perf_counter() - t < 2  # every set of three took 4 s on a fast PC, with the page frozen
+    monkeypatch.setattr(opt, "SHORTLIST", 999)
+    assert round(quick.total, 2) == round(opt.optimise(m, 8, fees, 3)[0].total, 2)

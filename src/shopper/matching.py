@@ -109,7 +109,8 @@ VALUE_TIP_MIN_SIZE_RATIO = 0.2  # alternative pack must be at least 1/5 of the c
 
 
 def value_tip(request: ItemRequest, chosen: Match | None, candidates: list[Offer]) -> ValueTip | None:
-    """Cheapest-per-unit offer of the same product in a different size, if it saves enough."""
+    """Cheapest-per-unit offer of the same product in a different size, if it saves enough.
+    The same size cheaper at another shop is not a tip: the plan weighed that shop and its fees already."""
     if not chosen or not chosen.offer.unit_price or not chosen.offer.size:
         return None
     base, unit = chosen.offer.unit_price, chosen.offer.size.unit
@@ -118,6 +119,8 @@ def value_tip(request: ItemRequest, chosen: Match | None, candidates: list[Offer
     for o in candidates:
         up = o.unit_price
         if o is chosen.offer or not o.in_stock or up is None or o.size.unit != unit:
+            continue
+        if abs(o.size.total - chosen.offer.size.total) <= 0.02 * chosen.offer.size.total:
             continue
         if o.size.total < VALUE_TIP_MIN_SIZE_RATIO * chosen.offer.size.total:
             continue  # twenty 250 g packs are not a sensible swap for one 5 kg bag

@@ -15,11 +15,11 @@ It runs on your home PC. You use it from your phone through Telegram. You sign i
 | noon | **search live on the home PC**, tested 2026-10-19; cart push rebuilt, not yet verified live | Shopping Chrome. Cart push presses Add to Cart on the product page; noon refused shopper's direct cart call (HTTP 403). On a failed search, shopper saves the page to `~/.shopper/captures/noon/failed-search-*`; send that folder |
 | Amazon.eg | **search and cart push live on the home PC**, tested 2026-10-19 | Shopping Chrome. Cart push opens each product and presses Add to Cart. Amazon's cart-link form did not add items on .eg, so shopper no longer shows it |
 | Instashop shops (Mahmoud ElFar by default) | **search live on the home PC**, tested 2026-10-19 | reads the shop page in Shopping Chrome. shopper types the query, presses Enter and reads the results popup (verified from your dump). The popup has no product links, so offers link to the shop page. The product tiles are verified from your capture. Instashop encrypts its API and requires reCAPTCHA, and shopper does not bypass either |
-| **noon Minutes**, **Amazon Now** | built 2026-10-20, **not verified live** | Shopping Chrome, from the links you gave; a failed search saves the page to `~/.shopper/captures/<shop>/failed-search-*` |
+| **noon Minutes**, **Amazon Now** | **search live on the home PC**, tested 2026-10-20; fees from real checkouts | Shopping Chrome, from the links you gave; a failed search saves the page to `~/.shopper/captures/<shop>/failed-search-*` |
 | Carrefour direct site | not needed | Carrefour comes through talabat |
 | Breadfast, Rabbit | **app shops**, from 2026-10-20 | their websites have no catalogue (checked again 2026-10-20). Send a screenshot of the app's search results to the bot (caption `breadfast` or `rabbit`) or upload it on the home page; Claude reads each product and price. Typing `item = price` lines still works. Comparisons use each price for 30 days and say how old it is |
 
-Every other shop that was checked, Amazon Now and noon Minutes included, is in [docs/retailers.md](docs/retailers.md), with the next step for each.
+Every other shop that was checked is in [docs/retailers.md](docs/retailers.md), with the next step for each.
 
 ## Why it runs at home, not in the cloud
 
@@ -85,10 +85,12 @@ Open `WEB_BASE_URL/?t=<WEB_TOKEN>`. It shows:
 - **Products you chose before** as chips: tap one to put that line in the box.
 - **The household list**, with − / + per line, Remove, **Compare the list**, **Clear the list**, and **Keep a copy as** a named list.
 - **Saved lists** ("Weekly", "Monthly"): **Review and compare**, **Make it my list**, Delete. Recent comparisons have **Buy again**.
-- **Recent comparisons**, each with its item count and best total. A page from before the last restart opens as history, without buttons.
+- **Recent comparisons**, each with its item count and best total. A comparison stays open for 7 days, also after a restart; an older page opens as history, and **Buy again** still works.
 - **Your delivery area**: Seoudi's own list of districts in New Cairo, each with the branch that serves it. Choose yours once; Seoudi prices and stock then come from that branch. A district Seoudi lists without a branch (for example South El-Lotus, 2026-10-20) uses its default store, and the result page says so.
 - **Prices from the apps**: typed lines or a screenshot upload for Breadfast and Rabbit.
 - **Shops**, grouped by how shopper reaches them.
+
+A list you are typing is kept on that phone or PC until you compare or save it, so a locked phone or a refresh does not lose it. After you clear or replace the household list, **Bring back the previous list** undoes it (also a button under `/list` in Telegram).
 
 If `WEB_TOKEN` is empty, `shopper serve` creates an access key, saves it in `~/.shopper/web_token`, and prints it, so the page is never open to anyone on your network.
 
@@ -109,7 +111,8 @@ In the app you paste a list, see the comparison, and press **Add the best plan t
 - **Filters** above the plan: shops (supermarkets, quick delivery, marketplaces, app shops), brands found, exact matches only. Applying re-plans without a search.
 - Each line shows its fields as chips; tap them (**Adjust search**) to change item, brand, type, size or pack and **Search again for this item**: only that line is searched again. A line no shop had opens this form.
 - **Which one do you mean?** shows one product per card (one brand, size, pack and variant) with the shops that sell it.
-- **If you buy everything in one shop** is a table: total with fees, items found and exact, fees, difference from the plan, missing items, and **Use only this shop**. Notes fold into one line.
+- **If you buy everything in one shop** is a table: total with fees, items found and exact, fees, difference from the plan, missing items, and **Use only this shop**. It shows four shops, like each item below it; **Show more shops** opens the rest. Notes fold into one line.
+- If a shop in the plan has no known fees, the plan names it: its fees count as 0, so the real total can be higher.
 - Each line has − / + and **Remove line** (with Undo). A change re-plans from the prices already fetched, in milliseconds, without searching the shops again. **Refresh prices** appears after 30 minutes.
 - `shopper stats` reads the measures from your own use: time to check a list, quantity changes, split plans fully ordered.
 
@@ -132,16 +135,28 @@ CLI:
 ```
 shopper basket -f list.txt --html table.html      # one item per line
 shopper basket "milk 1L x2, rice 5kg" --exact --max-orders 1
-shopper health                                     # live checks + browser session cookies
+shopper health                                     # data and backup check, live checks, browser session cookies
+shopper backup                                     # copy the database now
+shopper restore <file>                             # put a backup back
 shopper watch-check                                # re-price all watches now
 shopper basket -f list.txt --debug                 # show each platform's top candidates and why
 shopper basket -f list.txt --push                  # also add the best plan to your noon and Amazon carts
 shopper platforms
 ```
 
+## Your data and backups
+
+Everything shopper knows is in one file, `~/.shopper/shopper.sqlite3` (Windows: `%USERPROFILE%\.shopper\`): lists, choices, what it learned, watches, comparisons and price history. It is not in the repository.
+
+- `shopper serve` copies the database once a day to `~/.shopper/backups` and keeps the last 14 days. `shopper backup` does it now.
+- Those copies are on the same disk. To survive a disk failure, set `BACKUP_DIR` in `.env` to a folder that syncs, such as OneDrive. The copy holds your shopping history, so use a private folder.
+- To go back: stop `shopper serve`, run `shopper restore <file>`, start it again. The current database is kept beside it as `before-restore-*`.
+- Do not copy `shopper.sqlite3` by hand while shopper runs: the newest changes can still be in the `-wal` file next to it.
+- `.env`, `config/platforms.toml` changes and the Shopping Chrome sign-ins are not in the backup.
+
 ## Start automatically on Windows
 
-Run `scripts\windows\install-autostart.cmd` once. Also put a shortcut to `scripts\windows\start-shopping-chrome.cmd` in your Startup folder (`shell:startup`) so Shopping Chrome opens at logon. It creates a scheduled task that starts `shopper serve` at every logon and logs to `%USERPROFILE%\.shopper\serve.log`. Start it now with `schtasks /Run /TN "shopper"`. Remove it with `schtasks /Delete /TN "shopper" /F`.
+Run `scripts\windows\install-autostart.cmd` once. It creates a scheduled task that starts `shopper serve` at every logon and logs to `%USERPROFILE%\.shopper\serve.log`. Also put a shortcut to `scripts\windows\start-shopping-chrome.cmd` in your Startup folder (`shell:startup`) so Shopping Chrome opens at logon. If you close and reopen Shopping Chrome later, shopper attaches again by itself. Start it now with `schtasks /Run /TN "shopper"`. Remove it with `schtasks /Delete /TN "shopper" /F`.
 
 ## Instashop shops
 
@@ -182,7 +197,7 @@ A short line like "Nescafe classic 200g" fits several products: a jar, a pouch a
 
 Why both memory and a small model: memory is exact for the lines you have answered; the model generalises what it learned to new lines. Big retailers train on millions of clicks; one household makes a few dozen answers a month, so the model stays small and starts from sensible default weights. shopper still uses each retailer's own search to find the listings.
 
-The buttons work on comparisons made since `shopper serve` last started. Older pages say "Compare again".
+The buttons work on comparisons of the last 7 days, also after a restart. Older pages say "Compare again".
 
 ## Adding a pending platform
 
@@ -197,18 +212,24 @@ Use any name from `shopper platforms`. A window opens. Search for one item, open
 ```
 src/shopper/
   adapters/        magento.py (Gourmet, Seoudi, Spinneys, HyperOne) · metro.py · talabat.py (any talabat shop)
-                   noon.py · amazon_eg.py · instashop.py · pending.py
+                   noon.py · amazon_eg.py · quick.py (noon Minutes, Amazon Now) · instashop.py
+                   appshop.py (Breadfast, Rabbit) · pending.py
+  app.py           every open comparison and its order state, shared by the bot and the page
+  entry.py         the six fields of an item, read from a typed line
   units.py         size and pack parsing
   matching.py      exact / close match rules
   memory.py        your picks, rejects and avoided words
+  learner.py       the small model trained by your answers
   optimizer.py     landed-cost basket split
   service.py       parallel search, match, optimise
   parsing.py       list parsing (local, or Claude for Arabic and free text)
   browser.py       persistent profile, login, capture
   report.py        Telegram text and HTML table
   watcher.py       price watches and alerts
-  bot.py · web.py · pwa.py (phone app) · cli.py · store.py (SQLite price history)
-tests/             179 tests; Magento fixtures are real responses captured 2026-10-18
+  bot.py · web.py · pwa.py (phone app) · cli.py · stats.py
+  store.py         SQLite: lists, price history, backups
+  saved.py         keeps open comparisons across restarts
+tests/             196 tests; Magento fixtures are real responses captured 2026-10-18
 ```
 
-Run the tests with `pip install -e ".[dev]" && pytest`.
+Run the tests with `pip install -e ".[dev]" && pytest -n 4`. What is next, and why: [docs/roadmap.md](docs/roadmap.md). Rules for changing the code: [CLAUDE.md](CLAUDE.md).

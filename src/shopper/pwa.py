@@ -26,6 +26,7 @@ self.addEventListener('fetch', e => {
 
 OFFLINE_BODY = ("<h1>shopper is offline</h1><p class=muted>The home PC did not answer. Check that it is on, "
                 "awake and signed in to Tailscale, and that <code>shopper serve</code> is running.</p>"
+                "<p>The list you were typing is kept on this phone.</p>"
                 "<p><button onclick='location.reload()'>Retry</button></p>")
 
 

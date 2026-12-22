@@ -3,12 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from urllib.parse import quote
 
 from .adapters import build_adapters
 from .adapters.appshop import PriceBook
 from .browser import BrowserSession
 from .learner import Learner
+from . import saved
 from .memory import Memory, offer_id, offer_key
 from .config import Settings, load_settings
 from .models import ItemRequest
@@ -18,6 +20,7 @@ from .service import CompareResult, all_offers, assemble, compare, plan_options,
 from .store import Store
 
 
+log = logging.getLogger(__name__)
 HOUSEHOLD = 0  # one shared list for every allowed Telegram chat and the web page
 
 
@@ -34,6 +37,38 @@ def _plan_key(result) -> dict[str, tuple]:
             for p in best.platforms}
 
 
+def _tuples(x):
+    """JSON gives lists back; the plan and cart fingerprints are tuples."""
+    return tuple(_tuples(i) for i in x) if isinstance(x, list) else x
+
+
+ADDING = ("Adding to your carts now…", "Adding to your cart now…")  # a push that is still running
+STOPPED = "shopper stopped while it was adding. Check this cart yourself before you order."
+
+
+class Results(dict):
+    """Open comparisons by id. One that is not in memory (after a restart) is loaded from SQLite."""
+
+    def __init__(self, exists, load):
+        super().__init__()
+        self._exists, self._load = exists, load
+
+    def __contains__(self, rid) -> bool:
+        return super().__contains__(rid) or self._exists(rid)
+
+    def __missing__(self, rid):
+        result = self._load(rid)
+        if result is None:
+            raise KeyError(rid)
+        return result
+
+    def get(self, rid, default=None):
+        try:
+            return self[rid]
+        except KeyError:
+            return default
+
+
 class App:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or load_settings()
@@ -45,18 +80,61 @@ class App:
         self.learner = Learner(self.store.db)  # learns from your answers which matches are right
         self.prices = PriceBook(self.store.db)  # prices typed in from app-only shops
         self.adapters = build_adapters(self.settings, self.browser, self.prices)
-        self.last_rid: dict[int, str] = {}  # per Telegram chat, for /push
-        self.results: dict[str, CompareResult] = {}
+        self.store.prune_snapshots(saved.SNAPSHOT_DAYS)
+        self.results: dict[str, CompareResult] = Results(self.store.has_snapshot, self._load)
         self.push_log: dict[str, list[str]] = {}  # result id -> what its cart push reported, from bot or web
+        self.push_said: dict[str, list[str]] = {}  # the last whole-plan report, also when a shop failed
         self.removed: dict[str, tuple[int, object]] = {}  # result id -> last line removed there, for Undo
         self.shop_pushes: dict[tuple[str, str], list[str]] = {}  # (result id, shop) -> what one order card's push did
         self.done: dict[str, set[str]] = {}  # result id -> shops whose order you ticked as placed
         self.pushed_lines: dict[tuple[str, str], tuple] = {}  # what each card push put in the cart
         self.in_cart: dict[tuple[str, str], tuple] = {}  # lines an earlier push left in the cart before a re-plan
         for name, a in self.adapters.items():  # the delivery area you chose on the home page
-            saved = self.store.pref(f"area:{name}")
-            if saved and hasattr(a, "use_area"):
-                a.use_area(json.loads(saved))
+            area = self.store.pref(f"area:{name}")
+            if area and hasattr(a, "use_area"):
+                a.use_area(json.loads(area))
+
+    # Per Telegram chat: the comparison that /push means.
+    def set_last(self, chat_id: int, rid: str) -> None:
+        self.store.set_pref(f"last:{chat_id}", rid)
+
+    def last(self, chat_id: int) -> str | None:
+        return self.store.pref(f"last:{chat_id}")
+
+    def _save(self, rid: str) -> None:
+        """Keep this comparison and its order state, so a restart does not close it."""
+        mine = lambda d: [[shop, v] for (r, shop), v in d.items() if r == rid]  # noqa: E731
+        self.store.save_snapshot(rid, saved.dump(self.results[rid], {
+            "done": sorted(self.done.get(rid, ())), "push_log": self.push_log.get(rid),
+            "shop_pushes": mine(self.shop_pushes), "pushed_lines": mine(self.pushed_lines),
+            "in_cart": mine(self.in_cart), "removed": self.removed.get(rid), "plan": _plan_key(self.results[rid])}))
+
+    def _load(self, rid: str) -> CompareResult | None:
+        """Open a saved comparison again: plan it from its saved offers and put back its order state."""
+        text = self.store.get_snapshot(rid)
+        try:
+            found = saved.load(text) if text else None
+        except (KeyError, TypeError, ValueError):  # from a version this code cannot read: it stays as history
+            log.warning("Could not open the saved comparison %s", rid, exc_info=True)
+            found = None
+        if not found:
+            return None
+        result, state = found
+        assemble(result, self.settings, self.adapters, learner=self.learner)
+        self.results[rid] = result
+        # A push that was running when shopper stopped may have added some items. Never repeat it.
+        ended = lambda lines: [STOPPED] if lines and lines[0] in ADDING else lines  # noqa: E731
+        self.done[rid] = set(state["done"])
+        if state["push_log"]:
+            self.push_log[rid] = ended(state["push_log"])
+        self.shop_pushes.update({(rid, s): ended(v) for s, v in state["shop_pushes"]})
+        self.pushed_lines.update({(rid, s): _tuples(v) for s, v in state["pushed_lines"]})
+        self.in_cart.update({(rid, s): _tuples(v) for s, v in state["in_cart"]})
+        if state["removed"]:
+            self.removed[rid] = state["removed"]
+        self._settle(rid, {s: _tuples(v) for s, v in state["plan"].items()})
+        self._render(rid)  # the saved page may show a push as still running, or a plan that changed
+        return result
 
     async def set_area(self, shop: str, district_id: str) -> dict | None:
         """Choose the shop's delivery district (Seoudi). Returns the area, or None if unknown."""
@@ -94,7 +172,8 @@ class App:
         self.store.log("compare", rid, f"{len(requests)}:{len(result.best.platforms) if result.best else 0}")
         self.results[rid] = result
         self._render(rid)
-        while len(self.results) > 50:  # memory only; older pages stay viewable, just without the button
+        self.store.prune_snapshots(saved.SNAPSHOT_DAYS)  # older pages stay as history, without buttons
+        while len(self.results) > 50:  # frees memory; an evicted comparison loads again from SQLite
             self.results.pop(next(iter(self.results)))
         return result, self.text(rid), rid
 
@@ -117,7 +196,9 @@ class App:
         n = len(result.items)
         lines = ", ".join(r.request.query for r in result.items[:3]) + ("…" if n > 3 else "")
         total = f"EGP {result.best.total:,.2f}" if result.best else "no plan"
-        self.store.update_result(rid, html, f"{n} item{'s' if n != 1 else ''}: {lines} — {total}")
+        self.store.update_result(rid, html, f"{n} item{'s' if n != 1 else ''}: {lines} — {total}",
+                                 [r.request for r in result.items])
+        self._save(rid)
 
     # Change a comparison in place: quantities, lines, order limit. Re-plans from the offers
     # already fetched, so it takes milliseconds and searches no shop.
@@ -197,12 +278,18 @@ class App:
         return True
 
     def _replan(self, rid: str, memory: bool = False) -> None:
-        """Plan again from the fetched offers. A shop's cart push and Done tick stay only while
-        that shop's lines are unchanged; a whole-plan push stays only while the plan is unchanged."""
+        """Plan again from the fetched offers."""
         result = self.results[rid]
         before = _plan_key(result)
         assemble(result, self.settings, self.adapters, self.memory if memory else None, learner=self.learner)
-        after = _plan_key(result)
+        self._settle(rid, before)
+        self.store.log("plan", rid, str(len(result.best.platforms) if result.best else 0))
+        self._render(rid)
+
+    def _settle(self, rid: str, before: dict[str, tuple]) -> None:
+        """After a re-plan: a shop's cart push and Done tick stay only while that shop's lines are
+        unchanged; a whole-plan push stays only while the plan is unchanged."""
+        after = _plan_key(self.results[rid])
         if after != before:
             self.push_log.pop(rid, None)
         for shop in list(self.done.get(rid, ())):
@@ -212,8 +299,6 @@ class App:
             if self.pushed_lines[key] != after.get(key[1]):
                 self.in_cart[key] = self.pushed_lines.pop(key)  # still in the cart: a new push adds only the rest
                 self.shop_pushes.pop(key, None)
-        self.store.log("plan", rid, str(len(result.best.platforms) if result.best else 0))
-        self._render(rid)
 
     # The household list, shared by Telegram and the web page.
     def list_items(self) -> list[ItemRequest]:
@@ -223,17 +308,38 @@ class App:
         self.store.add_to_list(HOUSEHOLD, items)
 
     def save_list(self, items: list[ItemRequest]) -> None:
-        self.store.clear_list(HOUSEHOLD)
-        self.store.add_to_list(HOUSEHOLD, items)
+        self._keep_previous(items)
+        self.store.replace_list(HOUSEHOLD, items)
+
+    def _keep_previous(self, new: list[ItemRequest]) -> None:
+        """Before lines go away: keep the list as it was, for one "bring back the previous list"."""
+        now = self.list_items()
+        if now and now != new:
+            self.store.set_pref("list_before", json.dumps([[i.query, i.qty] for i in now], ensure_ascii=False))
+
+    def previous_list(self) -> list[ItemRequest]:
+        """The list before it was last cleared, replaced or lost a line; empty when there is nothing to undo."""
+        items = [ItemRequest(q, n) for q, n in json.loads(self.store.pref("list_before") or "[]")]
+        return items if items != self.list_items() else []
+
+    def undo_list(self) -> bool:
+        """Swap the list with the previous one, so pressing it twice changes nothing."""
+        items = self.previous_list()
+        if items:
+            self.save_list(items)
+        return bool(items)
 
     def remove_from_list(self, index: int, expect: str | None = None) -> bool:
         """``expect``: the line's text, so a stale button cannot remove a line someone else moved."""
         items = self.list_items()
         if expect is not None and not (0 <= index < len(items) and items[index].query == expect):
             return False
+        if 0 <= index < len(items):
+            self._keep_previous(items[:index] + items[index + 1:])
         return self.store.remove_from_list(HOUSEHOLD, index)
 
     def clear_list(self) -> None:
+        self._keep_previous([])
         self.store.clear_list(HOUSEHOLD)
 
     def named_lists(self) -> list[tuple[str, int]]:
@@ -267,9 +373,9 @@ class App:
         if not 0 <= index < len(items) or (expect is not None and items[index].query != expect):
             return False
         if qty < 1:
-            return self.store.remove_from_list(HOUSEHOLD, index)
+            return self.remove_from_list(index)
         items[index] = ItemRequest(items[index].query, min(qty, 999))
-        self.save_list(items)
+        self.store.replace_list(HOUSEHOLD, items)
         return True
 
     def feedback(self, rid: str, action: str, item: int, card: str | None = None, platform: str | None = None,
@@ -325,13 +431,22 @@ class App:
             return ["Already added to your carts:", *self.push_log[rid]]
         if any(r.needs_pick for r in result.items):
             return await self.push_carts(result)  # refuses, and is not recorded, so it can run after the pick
-        self.push_log[rid] = ["Adding to your carts now…"]  # claimed before the first await
+        self.push_log[rid] = [ADDING[0]]  # claimed before the first await, and saved: a restart must not repeat it
+        self._save(rid)
+        plan = _plan_key(result)
         try:
-            self.push_log[rid] = await self.push_carts(result, {s for r, s in self.shop_pushes if r == rid})
-        except Exception:
-            del self.push_log[rid]
+            lines = await self.push_carts(result, {s for r, s in self.shop_pushes if r == rid}, rid=rid)
+        except BaseException:
+            self.push_log.pop(rid, None)  # each shop keeps its own record, so a second try skips what was added
+            self._save(rid)
             raise
-        return self.push_log[rid]
+        self.push_said[rid] = lines
+        if any("cart push failed" in x for x in lines) or _plan_key(result) != plan:
+            self.push_log.pop(rid, None)  # a shop failed, or you changed the plan meanwhile: the rest can still be added
+        else:
+            self.push_log[rid] = lines
+        self._render(rid)
+        return lines
 
     async def push_shop(self, rid: str, shop: str) -> list[str]:
         """One order card's "Add to cart": push that shop's lines once. Refused after a whole-plan push."""
@@ -348,7 +463,14 @@ class App:
         if any(r.needs_pick for r in result.items):
             return ["Not added: choose your product first for "
                     + "; ".join(r.request.query for r in result.items if r.needs_pick) + "."]
-        self.shop_pushes[(rid, shop)] = ["Adding to your cart now…"]  # claimed before the first await
+        return await self._push(rid, shop)
+
+    async def _push(self, rid: str, shop: str) -> list[str]:
+        """Fill one shop's cart with its lines of the best plan, less what an earlier push left there.
+        Both the order card and the whole-plan button come here, so neither can add an item twice."""
+        a, best = self.adapters[shop], self.results[rid].best
+        self.shop_pushes[(rid, shop)] = [ADDING[1]]  # claimed before the first await, and saved
+        self._save(rid)
         lines = [(m.offer, m.request.qty) for m in best.assignments.values() if m.offer.platform == shop]
         had = {(o_url, name): q for _, o_url, name, q in self.in_cart.get((rid, shop), ())}
         todo = [(o, q - had.get((o.url, o.name), 0)) for o, q in lines if q > had.get((o.url, o.name), 0)]
@@ -360,10 +482,12 @@ class App:
                 or [f"{a.label}: the cart already has these items"]
             self.pushed_lines[(rid, shop)] = _lines_key(lines)
             self.in_cart.pop((rid, shop), None)
-        except BaseException as e:  # a failed or cancelled push can be tried again
-            self.shop_pushes.pop((rid, shop), None)
-            if not isinstance(e, Exception):
+        except BaseException as e:  # a failed push can be tried again
+            if not isinstance(e, Exception):  # cancelled half-way: some items may be in the cart, so no repeat
+                self.shop_pushes[(rid, shop)] = [STOPPED]
                 raise
+            self.shop_pushes.pop((rid, shop), None)
+            self._save(rid)
             return [f"{a.label}: cart push failed: {type(e).__name__}: {e}. Try again."]
         self._render(rid)  # filling a cart is not placing the order: you still tick Done
         return self.shop_pushes[(rid, shop)]
@@ -377,9 +501,10 @@ class App:
         self._render(rid)
         return True
 
-    async def push_carts(self, result: CompareResult, skip: set[str] = frozenset()) -> list[str]:
+    async def push_carts(self, result: CompareResult, skip: set[str] = frozenset(),
+                         rid: str | None = None) -> list[str]:
         """Put the best plan into your real carts where the platform allows it; otherwise say how.
-        ``skip``: shops already pushed from their order card."""
+        ``skip``: shops already pushed from their order card. ``rid``: record what each cart got."""
         best = result.best
         if not best:
             return ["Nothing to push: no plan."]
@@ -394,7 +519,9 @@ class App:
             if platform in skip:
                 out.append(f"{name}: already added from its order card")
                 continue
-            if a and a.supports_cart_push:
+            if a and a.supports_cart_push and rid:
+                out += await self._push(rid, platform)
+            elif a and a.supports_cart_push:
                 try:
                     out += [f"{name}: {x}" for x in await a.add_to_cart(lines)]
                 except Exception as e:

@@ -18,6 +18,7 @@ from . import pwa
 from .app import App
 from .models import now_utc
 from .entry import compose, entry_of
+from .saved import SNAPSHOT_DAYS
 from .report import ROW_LISTS, fields_html, item_row, page, stepper, steps_html
 
 
@@ -57,6 +58,30 @@ FORM_SCRIPT = ("<script>const prev=r=>{const v=n=>(r.querySelector(`[name=${n}]`
                "document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{"
                "const t=document.getElementById('items');t.value=(t.value.trim()?t.value.trim()+'\\n':'')+b.dataset.line;"
                "t.focus();b.disabled=true}))</script>")
+
+# Keeps the list you are typing on this phone or PC (localStorage) until it is compared or saved, so a
+# locked phone, a refresh or a failed search does not lose it. "kept" shows when lines came back.
+DRAFT = "shopper-draft"
+DRAFT_SCRIPT = ("<script>(()=>{const K='" + DRAFT + "',N=['item','brand','kind','amount','unit','pieces','qty'],"
+                "box=document.getElementById('items'),home=!!box,rowsOf=()=>[...rows.querySelectorAll('.itemrow')];let touched=false;"
+                "const get=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}},"
+                "put=d=>{try{d?localStorage.setItem(K,JSON.stringify(d)):localStorage.removeItem(K)}catch(e){}};"
+                "const save=()=>{touched=true;const r=rowsOf().map(x=>N.map(n=>x.querySelector(`[name=${n}]`).value)).filter(x=>x[0].trim());"
+                "const items=box?box.value:'';put(r.length||items.trim()?{rows:r,items}:null)};"
+                "const p=new URLSearchParams(location.search);if(p.has('added')){put(null);p.delete('added');"
+                "history.replaceState(null,'',location.pathname+(p.size?'?'+p:'')+location.hash)}"
+                "const d=home&&get();if(d){if(d.sent){delete d.sent;put(d)}"
+                "while(rowsOf().length<d.rows.length)document.getElementById('addrow').click();"
+                "d.rows.forEach((v,i)=>{const x=rowsOf()[i];N.forEach((n,k)=>{x.querySelector(`[name=${n}]`).value=v[k]||''});prev(x)});"
+                "if(d.items){box.value=d.items;box.closest('details').open=true}"
+                "document.getElementById('kept').hidden=false;if(document.activeElement)document.activeElement.blur()}"
+                "const fresh=document.getElementById('fresh');if(fresh)fresh.addEventListener('click',()=>{put(null);location.reload()});"
+                "const form=rows.closest('form');form.addEventListener('input',save);"
+                "form.addEventListener('click',e=>{if(e.target.closest('.inc,.dec,.droprow,.chip'))save()});"
+                "form.addEventListener('submit',()=>{const x=get();if(x&&(home||touched||x.sent))put({...x,sent:1})})})()</script>")
+# On a result page: the list that was sent has arrived, so its draft goes.
+DRAFT_DONE = ("<script>try{if((JSON.parse(localStorage.getItem('" + DRAFT + "'))||{}).sent)localStorage.removeItem('"
+              + DRAFT + "')}catch(e){}</script>")
 
 
 # How a typed line is split into the six fields. Shown on the home page and the review step.
@@ -203,6 +228,8 @@ def create_app(core: App) -> FastAPI:
                 f"<h2 style='margin:0 0 6px'>What do you want to buy?</h2>"
                 f"<p class='muted small' style='margin:0 0 10px'>One item per row. Only the item is required. Every field "
                 f"you fill must match; every field you leave empty is open.</p>"
+                f"<p class='notice small' id=kept hidden><b>Your unfinished list is back.</b> "
+                f"<button type=button class=link id=fresh>Start a new one</button></p>"
                 f"<div id=rows>{item_row() * 2}</div>{ROW_LISTS}{past_list()}<button type=button class=quiet id=addrow>Add another item</button>{guide}"
                 f"<details class=choose{' open' if chosen else ''}><summary>Or paste a list</summary>"
                 f"<p class='muted small' style='margin:8px 0'>One item per line: <code>2 Juhayna full cream milk 1L</code>, or "
@@ -231,6 +258,10 @@ def create_app(core: App) -> FastAPI:
         else:
             saved = ("<h2>The household list</h2><div class=panel><p class='muted small' style='margin:0'>Empty. Add lines "
                      "above, send /add in Telegram, or press Save as my list under a result.</p></div>")
+        before = core.previous_list()
+        if before:
+            saved += (f"<form method=post action='/list/undo{q(t)}' class=inline><button class=link>Bring back the previous "
+                      f"list ({len(before)} line{'s' if len(before) != 1 else ''})</button></form>")
         named = core.named_lists()
         names = "<datalist id=listnames>" + "".join(f"<option value='{escape(nm)}'>" for nm, _ in named) + "</datalist>"
         saved += names + (("<h2 id=lists>Saved lists</h2><div class=panel><ul class=list>" + "".join(
@@ -246,9 +277,9 @@ def create_app(core: App) -> FastAPI:
             f"<li><a href='/r/{escape(rid)}{q(t)}'>{escape(summary or 'Comparison')}</a>"
             f"<span class=rowactions><span class='muted small'>{_local(when)}</span>"
             + (f"<form method=post action='/r/{escape(rid)}/reorder{q(t)}' class=inline><button class='quiet small'>Buy again</button></form>"
-               if rid in core.results else "") + "</span></li>" for rid, when, summary in recent)
+               if core.store.result_lines(rid) or rid in core.results else "") + "</span></li>" for rid, when, summary in recent)
                 + "</ul></div>") if recent else ""
-        return pwa.add_head(page("Compare a basket", form + saved + past + await areas_html(t) + app_prices_html(t) + shops_html() + FORM_SCRIPT, header), t)
+        return pwa.add_head(page("Compare a basket", form + saved + past + await areas_html(t) + app_prices_html(t) + shops_html() + FORM_SCRIPT + DRAFT_SCRIPT, header), t)
 
     @api.post("/prices/screenshot")
     async def app_screenshot(shop: str = Form(""), image: UploadFile = File(...), t: str | None = Query(None)):
@@ -316,7 +347,7 @@ def create_app(core: App) -> FastAPI:
                 + f"<div class=actions><button>Compare <span id=count>{n}</span> items</button>"
                 f"<button class=quiet formaction='/list/save{q(t)}'>Save as my list</button>"
                 f"<a class=back href='/{q(t)}'>Back</a></div></form>")
-        return HTMLResponse(pwa.add_head(page("Check your list", form + FORM_SCRIPT, header), t))
+        return HTMLResponse(pwa.add_head(page("Check your list", form + FORM_SCRIPT + DRAFT_SCRIPT, header), t))
 
     async def requests_from(items: str, rows: list[list[str]]) -> list:
         """Rows of the item form first, then any pasted lines. Rows: item, brand, type, amount, unit, pieces, qty."""
@@ -353,6 +384,8 @@ def create_app(core: App) -> FastAPI:
             core.remove_from_list(index, line)  # with the line text, a stale tab cannot remove another line
         elif action == "clear":
             core.clear_list()
+        elif action == "undo":
+            core.undo_list()
         elif action == "qty":
             try:
                 n = int(qty[0] if qty else "0") + int(delta or 0)
@@ -369,15 +402,17 @@ def create_app(core: App) -> FastAPI:
                 core.save_list(requests)
         else:
             raise HTTPException(status_code=404)
+        if action in ("add", "save"):  # tells the page that the typed lines are safe in the list now
+            return RedirectResponse(f"/{q(t)}{'&' if t else '?'}added=1", status_code=303)
         return RedirectResponse(f"/{q(t)}#list-{index}" if action == "qty" else f"/{q(t)}", status_code=303)
 
     @api.get("/r/{rid}", response_class=HTMLResponse)
     async def result(rid: str, t: str | None = Query(None)):
         check(t)
+        result = core.results.get(rid)  # first: opening it after a restart can draw the page again
         html = core.store.get_result(rid)
         if html is None:
             raise HTTPException(status_code=404)
-        result = core.results.get(rid)
         if result is None:  # from history: its buttons would act on a comparison that is gone
             html = re.sub(r"<form method=post action='/r/[^']*'.*?</form>", "", html, flags=re.S)
             html = html.replace("<div class=notice></div>", "")  # the Undo notice lived inside its form
@@ -393,7 +428,7 @@ def create_app(core: App) -> FastAPI:
         if result is not None and rid in core.push_log:
             html = html.replace("<!--cart-push-->", "<p class='muted small'>Added to your carts already: "
                                 + escape("; ".join(core.push_log[rid])) + "</p>", 1)
-        return pwa.add_head(html, t)
+        return pwa.add_head(html.replace("</body>", DRAFT_DONE + "</body>", 1), t)
 
     @api.post("/r/{rid}/push")
     async def push(rid: str, t: str | None = Query(None)):
@@ -407,7 +442,7 @@ def create_app(core: App) -> FastAPI:
     @api.get("/r/{rid}/pushed", response_class=HTMLResponse)
     async def pushed(rid: str, t: str | None = Query(None)):
         check(t)
-        lines = core.push_log.get(rid)
+        lines = core.push_log.get(rid) or core.push_said.get(rid)
         if lines is None:
             raise HTTPException(status_code=404)
         body = (f"<div class='panel plan'><ul>{''.join(f'<li>{escape(x)}</li>' for x in lines)}</ul>"
@@ -416,8 +451,8 @@ def create_app(core: App) -> FastAPI:
 
     def gone(status: str) -> None:
         if status == "gone":
-            raise HTTPException(status_code=410, detail="This comparison is no longer open, because shopper "
-                                "restarted since. Compare the list again to change it.")
+            raise HTTPException(status_code=410, detail=f"This comparison is closed: shopper keeps one open for "
+                                f"{SNAPSHOT_DAYS} days. Press Buy again on the home page to compare it with new prices.")
 
     def new_qty(qty: str, delta: str) -> int | None:
         if not qty.strip():
@@ -451,8 +486,11 @@ def create_app(core: App) -> FastAPI:
         """Buy again: that comparison's lines, with their quantities, in the review step."""
         check(t)
         result = core.results.get(rid)
-        if result is None:
-            gone("gone")
+        if result is None:  # older than SNAPSHOT_DAYS: its lines are still kept
+            lines = core.store.result_lines(rid)
+            if not lines:
+                gone("gone")
+            return review_page(lines, t, core.settings.max_orders, False)
         return review_page([r.request for r in result.items], t, result.max_orders or core.settings.max_orders,
                            result.exact_only)
 
@@ -546,8 +584,7 @@ def create_app(core: App) -> FastAPI:
         if action not in ("pick", "reject", "forget", "confirm", "deny"):
             raise HTTPException(status_code=404)
         if core.feedback(rid, action, item, card, platform, offer, line) == "gone":
-            raise HTTPException(status_code=410, detail="This comparison is no longer open, because shopper "
-                                "restarted since. Compare the list again to choose products.")
+            gone("gone")
         return RedirectResponse(f"/r/{rid}{q(t)}", status_code=303)
 
     @api.get("/manifest.webmanifest")

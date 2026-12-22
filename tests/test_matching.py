@@ -91,3 +91,9 @@ def test_value_tip_ignores_tiny_packs():
     tiny = offer("Basmati Rice 250g", 17)  # 68/kg but 20 packs
     chosen = best_match(req, [bag, tiny])
     assert chosen.offer is bag and value_tip(req, chosen, [bag, tiny]) is None
+
+
+def test_value_tip_is_another_size_not_another_shop():
+    req = ItemRequest("Juhayna milk 1L")
+    a, b = Offer("a", "Juhayna milk 1L", 55, "u"), Offer("b", "Juhayna milk 1 Liter", 45, "u")
+    assert value_tip(req, score(req, a), [a, b]) is None

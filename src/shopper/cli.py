@@ -11,6 +11,8 @@
   shopper talabat-shops                 list every talabat grocery shop that delivers to you
   shopper instashop-shops [--save]      list (or save, for all_shops) the Instashop shops for your address
   shopper refresh talabat               re-read all talabat shop catalogues now (or one: talabat_<id>)
+  shopper backup [--to FOLDER]          copy the database now (serve does it daily)
+  shopper restore <file>                put a backup back (stop shopper serve first)
   shopper serve                         run Telegram bot + web page (home PC)
   shopper stats [--days 30]             the bulk-ordering measures from your own use
 """
@@ -20,6 +22,7 @@ import argparse
 import asyncio
 import logging
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from .app import App
@@ -115,6 +118,7 @@ async def _cmd_basket(args) -> None:
 
 async def _cmd_health(args) -> None:
     app = App()
+    print(data_report(app.settings))
     try:
         for p in app.settings.platforms.values():
             a = app.adapters.get(p.name)
@@ -245,6 +249,60 @@ async def _cmd_browser_check(args) -> None:
     print("OK: Shopping Chrome is ready.")
 
 
+def _cmd_backup(args) -> None:
+    from .store import Store
+
+    s = load_settings()
+    folder = Path(args.to).expanduser() if args.to else s.backups
+    print(f"Saved {Store(s.db_path).backup(folder)}")
+
+
+def _cmd_restore(args) -> None:
+    """Checks the backup, keeps today's database beside it, then copies the backup in."""
+    import sqlite3
+
+    from .store import Store, copy_database
+
+    s, source = load_settings(), Path(args.file).expanduser()
+    if not source.is_file():
+        sys.exit(f"No such file: {source}")
+    db = sqlite3.connect(source)
+    try:
+        ok = db.execute("PRAGMA quick_check").fetchone()[0] == "ok" and db.execute("SELECT COUNT(*) FROM lists").fetchone()
+    except sqlite3.DatabaseError:
+        ok = False
+    if not ok:
+        sys.exit(f"{source} is not a good shopper backup. Nothing was changed.")
+    if s.db_path.exists():
+        before = s.db_path.with_name(f"before-restore-{datetime.now():%Y%m%d-%H%M%S}.sqlite3")
+        copy_database(Store(s.db_path).db, before)
+        print(f"Kept the current database as {before}")
+    copy_database(db, s.db_path)
+    db.close()
+    print(f"Restored {source}. Start shopper serve again.")
+
+
+def data_report(s) -> str:
+    """For `shopper health`: is the data intact, how big is it, and when was it last backed up."""
+    from .store import Store, backups
+
+    store, last = Store(s.db_path), next(iter(backups(s.backups)), None)
+    rows = store.db.execute("SELECT COUNT(*) FROM offers").fetchone()[0]
+    return (f"data       {'ok' if store.intact() else 'DAMAGED: run shopper restore <backup>'}  "
+            f"{s.db_path.stat().st_size / 1e6:.1f} MB, {rows:,} prices kept\n"
+            f"backup     {last if last else 'none yet: run shopper backup'}")
+
+
+async def backup_loop(app) -> None:
+    """One copy when shopper starts and one a day after that."""
+    while True:
+        try:
+            app.store.backup(app.settings.backups)
+        except Exception as e:
+            print(f"Backup failed: {type(e).__name__}: {e}")
+        await asyncio.sleep(24 * 3600)
+
+
 def ensure_web_token(home: Path) -> str:
     """A random access key for the web page, created once and kept in SHOPPER_HOME."""
     import secrets
@@ -292,9 +350,12 @@ async def _cmd_serve(args) -> None:
                 except Exception as e:
                     print(f"{a.label}: catalogue download failed: {e}")
     warm = asyncio.create_task(warm_talabat())  # so the first search is fast
+    saver = asyncio.create_task(backup_loop(app))
     try:
         await server.serve()
     finally:
+        saver.cancel()
+        warm.cancel()
         if loop_task:
             loop_task.cancel()
         if bot:
@@ -334,6 +395,9 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("instashop-shops"); p.add_argument("--url", default="https://instashop.com/en-eg")
     p.add_argument("--save", action="store_true", help="save the list so all_shops = true searches every shop")
     p.set_defaults(fn=_cmd_instashop_shops)
+    p = sub.add_parser("backup"); p.add_argument("--to", help="folder (default: BACKUP_DIR, else ~/.shopper/backups)")
+    p.set_defaults(fn=_cmd_backup, sync=True)
+    p = sub.add_parser("restore"); p.add_argument("file"); p.set_defaults(fn=_cmd_restore, sync=True)
     sub.add_parser("serve").set_defaults(fn=_cmd_serve)
     args = ap.parse_args(argv)
     if getattr(args, "sync", False):

@@ -62,6 +62,33 @@ def _meet_minimums(platforms: tuple[str, ...], matches: dict[str, dict[int, Matc
             assignments[i] = matches[p][i]
 
 
+SHORTLIST = 24  # shops considered for plans of three or more orders
+
+
+def _shortlist(matches: dict[str, dict[int, Match]], platforms: list[str], small: list[Proposal]) -> list[str]:
+    """With every Instashop shop on, all sets of three shops are too many to try (100 shops:
+    161,700 sets, seconds of a frozen page). One and two orders still try every shop. For more
+    orders, keep the shops that can matter: those cheapest for some item, and those in the best
+    small plans."""
+    if len(platforms) <= SHORTLIST:
+        return platforms
+    keep: dict[str, None] = {}
+    by_item = {}
+    for i in {i for m in matches.values() for i in m}:
+        by_item[i] = sorted((p for p in platforms if i in matches[p]),
+                            key=lambda p: (not matches[p][i].exact, matches[p][i].line_total))
+    best_pairs = [p for prop in small[:SHORTLIST] for p in prop.platforms]
+    rounds = [[ranked[k] for ranked in by_item.values() if k < len(ranked)] for k in range(3)]
+    for p in rounds[0] + best_pairs[:SHORTLIST // 2] + rounds[1] + best_pairs + rounds[2]:
+        if len(keep) < SHORTLIST:
+            keep.setdefault(p)
+    return sorted(keep)
+
+
+def _rank(p: Proposal) -> tuple:
+    return len(p.missing), p.close_count, round(p.total, 2), len(p.platforms)
+
+
 def optimise(
     matches: dict[str, dict[int, Match]],
     n_items: int,
@@ -79,11 +106,13 @@ def optimise(
     platforms = sorted(p for p, m in matches.items() if m)
     proposals = []
     for k in range(1, min(max_orders, len(platforms)) + 1):
+        if k == 3:
+            platforms = _shortlist(matches, platforms, sorted(proposals, key=_rank))
         for subset in combinations(platforms, k):
             prop = _evaluate(subset, matches, n_items, fees, exact_only)
             if prop:
                 proposals.append(prop)
-    proposals.sort(key=lambda p: (len(p.missing), p.close_count, round(p.total, 2), len(p.platforms)))
+    proposals.sort(key=_rank)
     return proposals
 
 

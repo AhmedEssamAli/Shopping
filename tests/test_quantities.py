@@ -73,7 +73,7 @@ async def test_result_page_steppers_and_segment(tmp_path):
     assert len(app.results[rid].items) == 3
     client.post(f"/r/{rid}/orders?t=k", data={"limit": 1})
     assert app.results[rid].max_orders == 1 and "aria-pressed=true class=on><span>1 shop" in client.get(f"/r/{rid}?t=k").text
-    app.results.clear()  # after a restart the page is history: no steppers, and changes say so
+    app.store.prune_snapshots(-1); app.results.clear()  # after 7 days the page is history: no steppers, and changes say so
     hist = client.get(f"/r/{rid}?t=k").text
     assert "class=stepper" not in hist and "class=qty>" in hist
     assert client.post(f"/r/{rid}/qty?t=k", data={"item": 0, "qty": "1"}).status_code == 410
@@ -127,7 +127,7 @@ async def test_order_cards_copy_tick_and_progress(tmp_path):
     assert "Placed" in page and "Mark as not placed" in page and "aria-current=step><b>4</b>" in page
     client.post(f"/r/{rid}/done?t=k", data={"shop": shop, "done": 0})
     assert "Mark as not placed" not in client.get(f"/r/{rid}?t=k").text
-    app.results.clear()
+    app.store.prune_snapshots(-1); app.results.clear()
     assert client.post(f"/r/{rid}/done?t=k", data={"shop": shop}).status_code == 410
 
 

@@ -10,7 +10,7 @@ from .adapters import Adapter, NotCalibrated
 from .config import Settings
 from .matching import ValueTip, best_match, value_tip
 from .memory import Memory, ProductCard, Recall, offer_id, product_cards
-from .models import ItemRequest, Match, Offer, Proposal, now_utc
+from .models import ItemRequest, Match, Offer, PlatformFees, Proposal, now_utc
 from .optimizer import best_single, optimise
 from .units import strip_sizes
 
@@ -50,6 +50,7 @@ class CompareResult:
     exact_only: bool = False
     excluded: set[str] = field(default_factory=set)  # shops you filtered out on the page
     brands: set[str] = field(default_factory=set)  # only these brands, when set (folded names)
+    live_fees: dict[str, PlatformFees] = field(default_factory=dict)  # fees the shops gave, kept for later re-plans
 
     @property
     def shops(self) -> list[str]:
@@ -194,9 +195,9 @@ def _matches(result: CompareResult, active: list[Adapter]) -> dict[str, dict[int
 def _fees(result: CompareResult, settings: Settings, active: list[Adapter]) -> dict:
     fees = settings.fees()
     for a in active:  # a platform's own numbers beat what is typed in platforms.toml
-        live = a.live_fees()
+        live = a.live_fees() or result.live_fees.get(a.name)
         if live:
-            fees[a.name] = live
+            fees[a.name] = result.live_fees[a.name] = live
     return fees
 
 

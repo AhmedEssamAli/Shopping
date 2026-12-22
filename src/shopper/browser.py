@@ -28,11 +28,14 @@ class BrowserSession:
         self.headless = settings.headless if headless is None else headless
         self._pw: Playwright | None = None
         self.context: BrowserContext | None = None
+        self._gone = False  # the browser behind ``context`` closed
         self._lock = asyncio.Lock()
         self.cdp_url = os.environ.get("BROWSER_CDP_URL", "").strip()
 
     async def start(self) -> BrowserContext:
         async with self._lock:  # concurrent searches must not launch two browsers on one profile
+            if self.context and self._gone:  # Chrome was closed or restarted since: attach to the new one
+                await self.close()
             if not self.context:
                 await self._launch()
             return self.context
@@ -52,9 +55,14 @@ class BrowserSession:
                 f"Shopping Chrome ({info['browser']}, {info['tabs']} open tabs) is running, but attaching took longer "
                 f"than {timeout_ms // 1000}s. Close extra tabs, run `python -m pip install -U playwright`, "
                 "or raise BROWSER_CDP_TIMEOUT_S in .env. `shopper browser-check` times the attach.") from e
+        browser.on("disconnected", self._lost)
         self.context = browser.contexts[0] if browser.contexts else await browser.new_context()
 
+    def _lost(self, *_) -> None:
+        self._gone = True
+
     async def _launch(self) -> None:
+        self._gone = False
         self._pw = await async_playwright().start()
         if self.cdp_url:
             return await self._attach()
@@ -86,6 +94,7 @@ class BrowserSession:
             await self._pw.stop()
             self._pw = None
             raise
+        self.context.on("close", self._lost)
 
     async def new_page(self) -> Page:
         """A new tab. At most BROWSER_TABS are open at once; the rest wait their turn, so
@@ -118,7 +127,7 @@ class BrowserSession:
         return len(await ctx.cookies([url]))
 
     async def close(self) -> None:
-        if self.context and not self.cdp_url:  # never close the user's own Chrome window
+        if self.context and not self.cdp_url and not self._gone:  # never close the user's own Chrome window
             await self.context.close()
         self.context = None
         if self._pw:
