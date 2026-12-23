@@ -2,7 +2,27 @@
 
 Type one item or a whole list. shopper searches each platform that delivers to New Cairo, matches the exact product and size, and then proposes the cheapest plan: one platform, or a split across platforms, after fees. You get product links, cart links where the platform supports them, and a full comparison table.
 
-It runs on your home PC. You use it from your phone through Telegram. You sign in to each platform **once**, in one browser profile that stays signed in.
+It runs on your home PC as an app. You open it from its icon, on the PC or on your phone. Telegram is optional. You sign in to each platform **once**, in one browser profile that stays signed in.
+
+## Start here (Windows)
+
+1. Double-click **Install shopper** in this folder, once. It puts shopper on your Desktop and in the Start menu. It needs Python 3.11 or newer and Google Chrome.
+2. Open **shopper** from its icon. No black window: the server runs hidden, starts by itself when you sign in to Windows, and starts again after a crash.
+3. **Settings > Open Shopping Chrome to sign in**: sign in to noon and Amazon once. Later, shopper opens this window by itself, minimised.
+4. **Settings > Use shopper on your phone**: four steps on one page, then scan the code with the phone.
+5. **Settings > Turn on notifications here**, on each phone or laptop that should get them.
+
+Closing the window does not stop shopper, because the phone still needs it. **Settings** also has **Update shopper**, **Restart** and **Stop shopper**. Double-click **Install shopper** again at any time: it keeps your lists, settings and sign-ins. `python -m shopper.desktop uninstall` removes the icons and keeps your data.
+
+| Tab | What it does |
+|---|---|
+| Shop | What you usually buy as one-tap buttons, item rows, paste a list, compare |
+| Lists | The household list and saved lists |
+| Orders | What you save each month, really paid against the plan, recent comparisons, Buy again |
+| Prices | Watch a price; what shopper told you |
+| Settings | Phone, notifications, the PC, shops and fees, delivery area, prices from the apps |
+
+**A search runs in the background.** The page shows how many shops have answered. You can close it or lock the phone; the result is under Orders, and a notification tells you when it is ready.
 
 ## What works today
 
@@ -27,7 +47,7 @@ Every other shop that was checked is in [docs/retailers.md](docs/retailers.md), 
 - Your prices depend on your delivery address and branch. Only your own signed-in session sees your real New Cairo price.
 - Your sessions stay on your machine. The tool never stores a password.
 
-## Setup (home PC, Windows or macOS)
+## Setup by hand (macOS, or without the installer)
 
 1. Install Python 3.11+ and Google Chrome. Without Chrome, run `playwright install chromium` after step 2.
 2. Install the project:
@@ -49,12 +69,12 @@ Every other shop that was checked is in [docs/retailers.md](docs/retailers.md), 
    - Why a separate profile: Chrome 136 and later block this kind of attach on your default profile. This window behaves like everyday Chrome, without the "automated software" mode that triggers bot checks.
    - Check it with `shopper browser-check`. It reports the Chrome version, the tab count and the attach time.
    - To have shopper launch its own browser instead, empty `BROWSER_CDP_URL` and use `shopper login noon`.
-6. Enter real fees. Copy the delivery fee, service fee and minimum order from one checkout per platform into `config/platforms.toml`, then set `verified = true`. Until you do, fees count as 0 and every result says "fees not verified".
+6. Enter real fees in the app: **Settings > Shops and fees**, or **Enter these fees now** on a result. Copy the delivery fee, free-delivery limit, service fee and minimum order from one checkout per shop; type 0 when delivery is free. They are saved in the database and beat `config/platforms.toml`. Until you do, fees count as 0 and the plan says so.
 7. Set up the phone link:
    - **Bot.** In Telegram, open @BotFather, send `/newbot`, and pick a name and a username that ends in `bot`. Put the token it returns in `TELEGRAM_BOT_TOKEN`.
    - **Your chat ID.** Run `shopper serve` and send `/start` to your bot. It replies with your chat ID. Stop the server with Ctrl+C and put the ID in `TELEGRAM_ALLOWED_CHAT_IDS`. Add family members with commas.
    - **Web token.** Set `WEB_TOKEN` to the output of `python -c "import secrets;print(secrets.token_urlsafe(16))"`.
-   - **Tailscale** (needed only for the "Full table" link). Install it on the PC and on the phone, signed in with the same account. On the PC, run `tailscale serve --bg 8765`, then set `WEB_BASE_URL` to the `https://<pc>.<tailnet>.ts.net` address it prints. Keep `WEB_HOST=127.0.0.1`: Tailscale forwards to it, so nothing is exposed to the internet.
+   - **Tailscale** (for the phone; the app's phone page does these steps with you). Install it on the PC and on the phone, signed in with the same account. On the PC, run `tailscale serve --bg 8765`, then set `WEB_BASE_URL` to the `https://<pc>.<tailnet>.ts.net` address it prints. Keep `WEB_HOST=127.0.0.1`: Tailscale forwards to it, so nothing is exposed to the internet.
    - Start `shopper serve` again. Keep the PC awake while you shop.
 
 ## How to write an item
@@ -94,13 +114,28 @@ A list you are typing is kept on that phone or PC until you compare or save it, 
 
 If `WEB_TOKEN` is empty, `shopper serve` creates an access key, saves it in `~/.shopper/web_token`, and prints it, so the page is never open to anyone on your network.
 
+## Real totals, savings and good prices
+
+- After **Done: order placed**, type what you really paid. **Orders** shows the difference per shop. A steady difference means that shop's fees are wrong.
+- **Saved** is the whole basket at the cheapest single shop, minus what you spent. A basket counts only when all its orders are placed and one shop had everything. A total you did not type counts as planned.
+- The plan marks a price as **Lowest in 90 days**, **Good price** or **Usually X**. It needs prices from 3 different days for that product at that shop.
+
+## Notifications
+
+They work without Telegram: when a search is ready, when a watched price drops or reaches your target, and when a shop fails to answer three times in a row. Each message is encrypted for your device, so the push service of the browser maker (Google, Apple, Microsoft or Mozilla) passes it on but cannot read it. On an iPhone, add shopper to the Home Screen first. Alerts for watches made in Telegram also go to Telegram.
+
 ## Install as a phone app
 
-The web page installs as an app on your phone's home screen. It opens full screen, with its own icon. The PC still does the work, so it must be on and running `shopper serve`. When the PC is off, the app shows "shopper is offline" instead of a browser error.
+**Settings > Use shopper on your phone** guides you through these steps and shows the code to scan. By hand:
+
+
+The web page installs as an app on your phone's home screen. It opens full screen, with its own icon. The PC still does the work, so it must be on and awake. **Settings > Keep the PC awake while plugged in** helps; closing a laptop's lid still puts it to sleep, unless you change that in Windows. When the PC is off, the app shows "shopper is offline" instead of a browser error.
 
 1. Finish the Tailscale step above, so the page has an `https://<pc>.<tailnet>.ts.net` address. An app installs only over https.
 2. On the phone, open the "Full table" link from any bot reply, or `WEB_BASE_URL/?t=<WEB_TOKEN>`.
 3. Android (Chrome): menu ⋮ → **Install app** (or **Add to Home screen**). iPhone (Safari): Share → **Add to Home Screen**.
+
+On Android, shopper is then also in the share menu: share a list from WhatsApp or notes and it opens in **Check your list** (built from the standard, not yet tried on a real phone).
 
 In the app you paste a list, see the comparison, and press **Add the best plan to my carts** (noon and Amazon). The other platforms keep their product links.
 
@@ -156,7 +191,7 @@ Everything shopper knows is in one file, `~/.shopper/shopper.sqlite3` (Windows: 
 
 ## Start automatically on Windows
 
-Run `scripts\windows\install-autostart.cmd` once. It creates a scheduled task that starts `shopper serve` at every logon and logs to `%USERPROFILE%\.shopper\serve.log`. Also put a shortcut to `scripts\windows\start-shopping-chrome.cmd` in your Startup folder (`shell:startup`) so Shopping Chrome opens at logon. If you close and reopen Shopping Chrome later, shopper attaches again by itself. Start it now with `schtasks /Run /TN "shopper"`. Remove it with `schtasks /Delete /TN "shopper" /F`.
+**Install shopper** does this. It replaces the older scheduled task of `scripts\windows\install-autostart.cmd`. The log is `%USERPROFILE%\.shopper\serve.log`. If you close and reopen Shopping Chrome later, shopper attaches again by itself. Start it now with `schtasks /Run /TN "shopper"`. Remove it with `schtasks /Delete /TN "shopper" /F`.
 
 ## Instashop shops
 
@@ -215,6 +250,9 @@ src/shopper/
                    noon.py · amazon_eg.py · quick.py (noon Minutes, Amazon Now) · instashop.py
                    appshop.py (Breadfast, Rabbit) · pending.py
   app.py           every open comparison and its order state, shared by the bot and the page
+  panel.py         phone link, notifications, fees, watches, savings, program buttons
+  desktop.py       the icon: starts, keeps and updates the hidden server; Windows shortcuts
+  phone.py         Tailscale link and QR code · notify.py: encrypted notifications
   entry.py         the six fields of an item, read from a typed line
   units.py         size and pack parsing
   matching.py      exact / close match rules
@@ -229,7 +267,7 @@ src/shopper/
   bot.py · web.py · pwa.py (phone app) · cli.py · stats.py
   store.py         SQLite: lists, price history, backups
   saved.py         keeps open comparisons across restarts
-tests/             196 tests; Magento fixtures are real responses captured 2026-10-18
+tests/             216 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
 ```
 
 Run the tests with `pip install -e ".[dev]" && pytest -n 4`. What is next, and why: [docs/roadmap.md](docs/roadmap.md). Rules for changing the code: [CLAUDE.md](CLAUDE.md).

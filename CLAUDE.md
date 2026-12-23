@@ -1,6 +1,6 @@
 # shopper: guide for Claude
 
-A household tool. It compares grocery prices across shops that deliver to New Cairo and proposes the cheapest plan after fees. It runs on the owner's Windows PC (`shopper serve`); the phone uses a Telegram bot and a web app over Tailscale. Read `README.md` for behaviour, `docs/roadmap.md` for what is next.
+A household tool. It compares grocery prices across shops that deliver to New Cairo and proposes the cheapest plan after fees. It runs on the owner's Windows PC as an app (`python -m shopper.desktop`, installed by `Install shopper.cmd`); the phone uses the same web app over Tailscale. Telegram is optional: every function must also work in the app. Read `README.md` for behaviour, `docs/roadmap.md` for what is next.
 
 ## Commands
 
@@ -32,12 +32,17 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 | `matching.py`, `memory.py`, `learner.py` | exact or close match; what you chose; what your answers taught |
 | `optimizer.py` | cheapest plan for 1 to 4 orders, after fees and minimums |
 | `store.py`, `saved.py` | SQLite, backups; open comparisons kept 7 days across restarts |
+| `panel.py`, `phone.py`, `notify.py` | settings, fees, watches, savings; Tailscale link; encrypted push |
+| `desktop.py` | the launcher: hidden server, restart, update, Windows shortcuts |
 | `report.py` | all HTML and chat text of a result, and the CSS |
 | `adapters/` | one reader per shop |
 
 ## Traps
 
 - noon, Amazon, noon Minutes, Amazon Now and Instashop answer only from the owner's PC. A cloud session cannot test them live; use fixtures and ask for a `shopper ... --debug` folder.
+- `desktop.py` and `*.cmd` run on Windows only. GitHub Actions checks them (`scripts/windows/smoke.py`); read the check's annotations for the log.
+- Keep the code valid for Python 3.11: no same-quote nesting inside f-strings.
+- A search runs as a `Job` (`App.start`). Do not make a page wait for the shops.
 - New per-comparison state in `App` must also go into `App._save` and `App._load`, or a restart loses it.
 - Buttons carry the line's text or a key, never only a position: pages go stale.
 - Pages are server-rendered strings. Escape every value with `html.escape`; quote class attributes that hold more than one class.

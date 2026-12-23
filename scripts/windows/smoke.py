@@ -2,6 +2,7 @@
 
 It uses the real home folder, so do not run it on the PC where you use shopper."""
 import asyncio
+import json
 import os
 import sys
 import time
@@ -42,6 +43,13 @@ wait_for("update and stop buttons are there", lambda: "Update shopper" in get(f"
 boot = get("/ping").json()["boot"]
 httpx.post(f"{url}/app/restart?t={key}", trust_env=False, timeout=20)
 wait_for("restart", lambda: get("/ping").json()["boot"] != boot)
+boot = get("/ping").json()["boot"]
+httpx.post(f"{url}/app/update?t={key}", trust_env=False, timeout=20)
+wait_for("update", lambda: get("/ping").json()["boot"] != boot, 240)
+state = json.loads((s.home / "update.json").read_text(encoding="utf-8"))
+print("ok  " if state["ok"] else "FAIL", state, flush=True)
+if not state["ok"]:
+    sys.exit(1)
 os.startfile(Path(folders[0]) / desktop.SHORTCUT)  # the Desktop icon, with the server already running
 
 
