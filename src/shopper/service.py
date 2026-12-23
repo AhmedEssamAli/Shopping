@@ -97,7 +97,9 @@ async def compare(
     exact_only: bool = False,
     memory: Memory | None = None,
     learner=None,
+    progress=None,
 ) -> CompareResult:
+    """``progress(shop, line, offers found or None)`` is called each time a shop answers for a line."""
     active = [adapters[p.name] for p in settings.enabled() if p.name in adapters]
     errors: dict[str, str] = {}
     limits = {a.name: asyncio.Semaphore(1 if a.needs_browser else 3) for a in active}
@@ -109,12 +111,15 @@ async def compare(
                 offers = await a.search(search_phrase(requests[i], results[i].recall))
             except NotCalibrated as e:
                 errors[a.name] = str(e)
-                return
+                offers = None
             except Exception as e:
                 log.exception("%s search failed", a.name)
                 errors[a.name] = f"{type(e).__name__}: {e}"
-                return
-        results[i].candidates[a.name] = offers
+                offers = None
+        if offers is not None:
+            results[i].candidates[a.name] = offers
+        if progress:
+            progress(a.name, i, None if offers is None else len(offers))
 
     await asyncio.gather(*(run(i, a) for i in range(len(requests)) for a in active))
     result = CompareResult(results, [a.name for a in active], [], errors, [], max_orders=max_orders, exact_only=exact_only)

@@ -12,6 +12,38 @@ from statistics import median
 from .models import now_utc
 
 
+def spending(orders: list[dict]) -> dict:
+    """What the orders you ticked cost, and what splitting them saved.
+
+    Saved = the whole basket at the cheapest single shop that had everything, minus what you spent. A basket counts
+    only when all its orders are placed and such a shop existed. A total you did not type counts as planned."""
+    baskets: dict[str, list[dict]] = {}
+    for o in orders:
+        baskets.setdefault(o["rid"], []).append(o)
+    month, months, saved_all = datetime.now().astimezone().strftime("%Y-%m"), {}, 0.0
+    spent = lambda o: o["paid"] if o["paid"] is not None else o["planned"]  # noqa: E731
+    for rows in baskets.values():
+        when = datetime.fromisoformat(rows[0]["at"]).astimezone().strftime("%Y-%m")
+        m = months.setdefault(when, {"baskets": 0, "spent": 0.0, "saved": 0.0, "counted": 0})
+        cost = sum(map(spent, rows))
+        m["baskets"] += 1
+        m["spent"] += cost
+        if rows[-1]["alone"] is not None and len(rows) >= rows[-1]["of"]:
+            m["saved"] += rows[-1]["alone"] - cost
+            m["counted"] += 1
+            saved_all += rows[-1]["alone"] - cost
+    shops: dict[str, dict] = {}
+    for o in orders:
+        if o["paid"] is not None:
+            s = shops.setdefault(o["shop"], {"orders": 0, "planned": 0.0, "paid": 0.0, "items": 0.0})
+            s["orders"] += 1
+            for k in ("planned", "paid", "items"):
+                s[k] += o[k]
+    planned, paid = sum(s["planned"] for s in shops.values()), sum(s["paid"] for s in shops.values())
+    return {"month": months.get(month), "months": months, "saved": saved_all, "shops": shops,
+            "gap_pct": round(100 * (paid - planned) / planned, 1) if planned else None}
+
+
 def measures(events: list[tuple[str, str, str, str]], days: int = 30) -> dict:
     since = (now_utc() - timedelta(days=days)).isoformat()
     ev = [(datetime.fromisoformat(at), kind, rid, detail) for at, kind, rid, detail in events if at >= since]

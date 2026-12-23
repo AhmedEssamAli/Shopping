@@ -42,6 +42,7 @@ class BrowserSession:
 
     async def _attach(self) -> None:
         timeout_ms = int(float(os.environ.get("BROWSER_CDP_TIMEOUT_S", "60")) * 1000)
+        await open_shopping_chrome(self.cdp_url)
         try:
             browser = await self._pw.chromium.connect_over_cdp(self.cdp_url, timeout=timeout_ms)
         except Exception as e:
@@ -49,8 +50,8 @@ class BrowserSession:
             self._pw = None
             info = await cdp_info(self.cdp_url)
             if info is None:
-                raise RuntimeError(f"Shopping Chrome is not running at {self.cdp_url}. Start it with "
-                                   "scripts\\windows\\start-shopping-chrome.cmd, then retry.") from e
+                raise RuntimeError(f"Shopping Chrome is not running at {self.cdp_url}. Open it from Settings in the app "
+                                   "(or scripts\\windows\\start-shopping-chrome.cmd), then retry.") from e
             raise RuntimeError(
                 f"Shopping Chrome ({info['browser']}, {info['tabs']} open tabs) is running, but attaching took longer "
                 f"than {timeout_ms // 1000}s. Close extra tabs, run `python -m pip install -U playwright`, "
@@ -187,6 +188,21 @@ async def capture(settings: Settings, name: str, url: str) -> Path:
     await session.close()
     print(f"Saved {len(index)} JSON responses and page.html to {out}")
     return out
+
+
+async def open_shopping_chrome(cdp_url: str, page: str | None = None, wait_s: float = 20) -> bool:
+    """Start Shopping Chrome on this PC if it is closed (or show ``page`` in it). True when it answers."""
+    from .desktop import start_shopping_chrome
+
+    if not page and await cdp_info(cdp_url):
+        return True
+    if not start_shopping_chrome(cdp_url, page):
+        return False
+    for _ in range(int(wait_s * 2)):
+        if await cdp_info(cdp_url):
+            return True
+        await asyncio.sleep(0.5)
+    return False
 
 
 async def cdp_info(cdp_url: str) -> dict | None:

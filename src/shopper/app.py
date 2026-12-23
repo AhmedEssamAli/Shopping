@@ -4,18 +4,22 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import secrets
+import time
+from dataclasses import asdict, dataclass, field, replace
+from datetime import datetime
 from urllib.parse import quote
 
 from .adapters import build_adapters
 from .adapters.appshop import PriceBook
 from .browser import BrowserSession
 from .learner import Learner
-from . import saved
+from . import notify, saved
 from .memory import Memory, offer_id, offer_key
 from .config import Settings, load_settings
-from .models import ItemRequest
+from .models import ItemRequest, PlatformFees
 from .parsing import parse_list
-from .report import to_chat, to_html, to_text
+from .report import label, to_chat, to_html, to_text
 from .service import CompareResult, all_offers, assemble, compare, plan_options, search_line
 from .store import Store
 
@@ -69,6 +73,28 @@ class Results(dict):
             return default
 
 
+@dataclass
+class Job:
+    """One comparison that searches in the background, so the page can close and the phone can lock."""
+    id: str
+    lines: list[str]
+    shops: dict[str, int]  # shop -> lines it has answered so far
+    started: float = field(default_factory=time.monotonic)
+    found: list[int] = field(default_factory=list)  # prices found so far, per line
+    watched: float = 0.0  # when a page last asked how far it is
+    rid: str | None = None  # the finished comparison
+    error: str | None = None
+    task: asyncio.Task | None = None
+
+    @property
+    def running(self) -> bool:
+        return self.rid is None and self.error is None
+
+    @property
+    def answered(self) -> int:
+        return sum(n >= len(self.lines) for n in self.shops.values())
+
+
 class App:
     def __init__(self, settings: Settings | None = None):
         self.settings = settings or load_settings()
@@ -89,6 +115,14 @@ class App:
         self.done: dict[str, set[str]] = {}  # result id -> shops whose order you ticked as placed
         self.pushed_lines: dict[tuple[str, str], tuple] = {}  # what each card push put in the cart
         self.in_cart: dict[tuple[str, str], tuple] = {}  # lines an earlier push left in the cart before a re-plan
+        self.jobs: dict[str, Job] = {}
+        self.tasks: set[asyncio.Task] = set()  # keeps background work alive until it ends
+        self.exit_codes: list[int] = []
+        self.boot = secrets.token_hex(4)  # a new one per start, so a page can see that a restart is over
+        self.stop = None  # set by `shopper serve`: ends the server with an exit code
+        for name, text in self.store.prefs("fees:").items():  # fees you typed in the app beat platforms.toml
+            if name in self.settings.platforms:
+                self.settings.platforms[name].fees = PlatformFees(**json.loads(text))
         for name, a in self.adapters.items():  # the delivery area you chose on the home page
             area = self.store.pref(f"area:{name}")
             if area and hasattr(a, "use_area"):
@@ -163,10 +197,109 @@ class App:
         best = result.best
         return [p for p in (best.platforms if best else []) if p in self.adapters and self.adapters[p].supports_cart_push]
 
-    async def run(self, requests: list[ItemRequest], max_orders: int | None = None, exact_only: bool = False
-                  ) -> tuple[CompareResult, str, str]:
+    # Fees: known when you typed a delivery fee (0 counts), or when the shop gives them itself.
+    def set_fees(self, shop: str, fees: PlatformFees | None) -> bool:
+        """Save a shop's fees; None forgets them. Comparisons use them from their next plan."""
+        p = self.settings.platforms.get(shop)
+        if p is None:
+            return False
+        p.fees = replace(fees, verified=True) if fees else PlatformFees()
+        self.store.set_pref(f"fees:{shop}", json.dumps(asdict(p.fees)))
+        return True
+
+    def replan(self, rid: str) -> bool:
+        if self.results.get(rid) is None:
+            return False
+        self._replan(rid)
+        return True
+
+    # Work that goes on after the page is closed
+    def background(self, work) -> asyncio.Task:
+        task = asyncio.create_task(work)
+        self.tasks.add(task)
+        task.add_done_callback(self.tasks.discard)
+        return task
+
+    async def notify(self, title: str, body: str, path: str, keep: bool = True) -> None:
+        """Tell the household: in the app, and on every device with notifications on. ``path``: a page of the app, or a
+        product address."""
+        if keep:
+            self.store.add_notice(title, body, path)
+        if path.startswith("/"):
+            path += f"?t={quote(self.settings.web_token)}" if self.settings.web_token else ""
+        try:
+            await notify.send(self.store, title, body, path)
+        except Exception:
+            log.exception("notification failed")
+
+    def start(self, requests: list[ItemRequest], then=None, **kw) -> Job:
+        """Compare in the background. ``then(rid)`` runs when it is done. The same list twice is one search."""
+        lines = [f"{r.qty} × {r.query}" for r in requests]
+        for job in self.jobs.values():
+            if job.running and job.lines == lines:
+                return job
+        shops = {p.name: 0 for p in self.settings.enabled() if p.name in self.adapters}
+        job = Job(secrets.token_urlsafe(6), lines, shops, found=[0] * len(lines))
+        self.jobs[job.id] = job
+        for old in [j for j in self.jobs.values() if not j.running][:-20]:
+            del self.jobs[old.id]
+
+        def progress(shop: str, line: int, offers: int | None) -> None:
+            job.shops[shop] = job.shops.get(shop, 0) + 1
+            job.found[line] += offers or 0
+
+        async def work() -> None:
+            try:
+                result, _, rid = await self.run(requests, progress=progress, **kw)
+                if then:
+                    then(rid)
+                job.rid = rid
+            except Exception as e:
+                log.exception("compare failed")
+                job.error = (f"The comparison failed ({type(e).__name__}: {e}). Try again; if it repeats, "
+                             "check that Shopping Chrome is open.")
+            took = time.monotonic() - job.started
+            if took > 5 and time.monotonic() - job.watched > 4:  # nobody is looking at the page any more
+                if job.rid:
+                    best = self.results[job.rid].best
+                    await self.notify("Your comparison is ready", f"Best plan: EGP {best.total:,.2f}" if best else
+                                      "No plan yet. Open it to adjust the lines.", f"/r/{job.rid}", keep=False)
+                else:
+                    await self.notify("The comparison failed", job.error or "", "/", keep=False)
+
+        job.task = self.background(work())
+        return job
+
+    async def _health(self, result: CompareResult) -> None:
+        """Count comparisons in a row in which a shop failed; say so once, at the third."""
+        health = json.loads(self.store.pref("health") or "{}")
+        now = datetime.now().astimezone().isoformat()
+        for shop in result.platforms:
+            h = health.setdefault(shop, {"fails": 0, "ok": None, "error": ""})
+            if shop in result.errors and not any(shop in r.candidates for r in result.items):
+                h.update(fails=h["fails"] + 1, error=result.errors[shop][:200])
+            else:
+                h.update(fails=0, ok=now, error="")
+        self.store.set_pref("health", json.dumps(health))
+        broken = [label(self.settings, p) for p in result.platforms if health[p]["fails"] == 3]
+        if broken:
+            await self.notify(f"{', '.join(broken[:3])}{' and more' if len(broken) > 3 else ''} did not answer 3 times",
+                              "The plan leaves out a shop that does not answer. Open Settings to see why.", "/")
+
+    # Watches made in the app belong to the household, like the list.
+    async def price_watch(self, watch_id: int, query: str) -> None:
+        from .watcher import best_exact
+
+        m = await best_exact(self, query)
+        if m:
+            self.store.update_watch(watch_id, m.offer.price, m.offer.platform, m.offer.url)
+
+    async def run(self, requests: list[ItemRequest], max_orders: int | None = None, exact_only: bool = False,
+                  progress=None) -> tuple[CompareResult, str, str]:
         """Returns (result, chat text, saved result id)."""
-        result = await compare(requests, self.settings, self.adapters, max_orders, exact_only, self.memory, self.learner)
+        result = await compare(requests, self.settings, self.adapters, max_orders, exact_only, self.memory, self.learner,
+                               progress)
+        await self._health(result)
         self.store.record_offers(all_offers(result))
         rid = self.store.save_result("")
         self.store.log("compare", rid, f"{len(requests)}:{len(result.best.platforms) if result.best else 0}")
@@ -192,7 +325,9 @@ class App:
                        options=plan_options(result, self.settings, self.adapters), undo=rid in self.removed,
                        orders={"done": self.done.get(rid, set()),
                                "pushed": {s: v for (r, s), v in self.shop_pushes.items() if r == rid},
-                               "plan_pushed": self.push_log.get(rid)})
+                               "plan_pushed": self.push_log.get(rid),
+                               "paid": {o["shop"]: o["paid"] for o in self.store.orders(rid)}},
+                       usual=self.store.usual_price)
         n = len(result.items)
         lines = ", ".join(r.request.query for r in result.items[:3]) + ("…" if n > 3 else "")
         total = f"EGP {result.best.total:,.2f}" if result.best else "no plan"
@@ -497,9 +632,25 @@ class App:
         if result is None or not result.best or shop not in result.best.platforms:
             return False
         (self.done.setdefault(rid, set()).add if done else self.done.setdefault(rid, set()).discard)(shop)
+        best = result.best
+        if done:
+            alone = result.single if result.single and not result.single.missing else None
+            if best.missing:
+                alone = None  # the plan itself is not the whole basket, so there is nothing to compare with
+            self.store.place_order(rid, shop, best.subtotals[shop], best.subtotals[shop] + best.fees[shop],
+                                   len(best.platforms), alone.total if alone else None)
+        else:
+            self.store.drop_order(rid, shop)
         self.store.log("order_done" if done else "order_undone", rid, shop)
         self._render(rid)
         return True
+
+    def set_paid(self, rid: str, shop: str, paid: float | None) -> bool:
+        """The total you really paid for one placed order."""
+        ok = self.store.set_paid(rid, shop, paid)
+        if ok and self.results.get(rid) is not None:
+            self._render(rid)
+        return ok
 
     async def push_carts(self, result: CompareResult, skip: set[str] = frozenset(),
                          rid: str | None = None) -> list[str]:

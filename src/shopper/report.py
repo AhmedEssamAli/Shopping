@@ -181,7 +181,7 @@ def to_chat(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
 
 
 CSS = """
-:root{--page:#F8FAFC;--card:#FFFFFF;--ink:#0F172A;--muted:#64748B;--line:#E2E8F0;--primary:#16A34A;--primary-hover:#15803D;
+:root{--page:#F8FAFC;--card:#FFFFFF;--ink:#0F172A;--muted:#64748B;--line:#E2E8F0;--primary:#15803D;--primary-hover:#166534;
 --on-primary:#fff;--soft:#DCFCE7;--accent:#F59E0B;--on-accent:#1C1917;--accent-soft:#FEF3C7;--danger:#DC2626;--danger-bg:#FEE2E2;
 --focus:#2563EB;--shadow:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.08);
 --lift:0 8px 20px -6px rgba(23,23,23,.35);--lift-hover:0 14px 28px -8px rgba(23,23,23,.45);
@@ -346,6 +346,33 @@ border:2px solid var(--line);font-size:13px;font-family:var(--head)}.steps .on{c
 details.more{margin-top:10px}details.more>summary{cursor:pointer;padding:12px 0;font-weight:600;color:var(--primary)}
 @media (min-width:621px){table.oneshop{table-layout:fixed}}
 button[aria-busy]{opacity:.7;cursor:progress}
+/* the app: tabs below on a phone, above on a laptop */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tabs{display:flex;background:var(--card);z-index:6}.tabs a{position:relative;display:flex;align-items:center;gap:8px;color:var(--muted);
+font-weight:600;font-size:15px;text-decoration:none}.tabs svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs a[aria-current]{color:var(--primary)}.tabs .badge{position:absolute;top:4px;margin-left:16px;min-width:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;line-height:18px;text-align:center}
+@media (min-width:721px){.tabs{position:sticky;top:0;justify-content:center;gap:28px;padding:0 16px;border-bottom:1px solid var(--line)}
+.tabs a{padding:14px 4px;border-bottom:3px solid transparent}.tabs a[aria-current]{border-color:var(--primary)}[id]{scroll-margin-top:70px}}
+@media (max-width:720px){.tabs{position:fixed;left:0;right:0;bottom:0;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs a{flex:1;flex-direction:column;gap:2px;padding:8px 0 7px;font-size:12px}body:has(.actionbar) .tabs{display:none}}
+html[data-tab]:not([data-tab=shop]) .top,html[data-tab=shop] .tab:not(#tab-shop),html[data-tab=lists] .tab:not(#tab-lists),
+html[data-tab=orders] .tab:not(#tab-orders),html[data-tab=prices] .tab:not(#tab-prices),html[data-tab=settings] .tab:not(#tab-settings){display:none}
+.tab>h2:first-of-type{margin-top:28px}.chips.usual{margin:0 0 16px}.chip.on{border-color:var(--primary);background:var(--soft)}
+a.btn{display:inline-flex;align-items:center;min-height:48px;padding:10px 26px;border-radius:12px;background:var(--primary);color:var(--on-primary);font-weight:600;text-decoration:none}
+progress{width:100%;height:12px;accent-color:var(--primary)}
+.feerow{padding:12px 0;border-top:1px solid var(--line)}.feegrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.feegrid label,.paid label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+.feegrid input,.paid input[name=paid]{font:inherit;font-size:16px;width:100%;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+@media (max-width:620px){.feegrid{grid-template-columns:1fr 1fr}}
+.paid{display:flex;gap:10px;align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.paid label{flex:1}
+.good,.high{display:block;font-size:13px;font-weight:600}.good{color:var(--primary)}.high{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.stat{background:var(--soft);border-radius:14px;padding:14px}
+.stat b{display:block;font:700 24px/1.2 var(--num)}.stat span{font-size:13px}
+table.plain{width:100%;border-collapse:collapse;font-size:14px}.plain th,.plain td{text-align:left;padding:8px;border-top:1px solid var(--line)}.plain .num{text-align:right;font-size:14px}@media (max-width:620px){.plain .wide{display:none}}
+.listline form{flex:none}@media (max-width:620px){.listline .fields .open{display:none}}.feerow>summary{cursor:pointer}.feerow>summary .small{margin-left:18px}
+.setup{list-style:none;margin:0;padding:0}.setup li{display:flex;gap:14px;padding:14px 0;border-top:1px solid var(--line)}.setup li:first-child{border:0}
+.setup li>div{min-width:0;overflow-wrap:anywhere}.stepno{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:999px;border:2px solid var(--line)}.stepno[data-ok]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.qr{margin:12px 0}.qr svg{max-width:100%;height:auto;border-radius:12px}
 .eyebrow{display:inline-block;font-size:13px;font-weight:600;color:var(--primary);background:var(--soft);border-radius:999px;padding:3px 12px;margin-bottom:12px}
 """
 
@@ -416,7 +443,7 @@ def shop_link(platform: str, lines: list, adapters: dict[str, Adapter]) -> str:
 
 
 def _order_cards(result: CompareResult, prop: Proposal, settings: Settings, adapters: dict[str, Adapter],
-                 base: str | None, q: str, state: dict) -> str:
+                 base: str | None, q: str, state: dict, usual=None) -> str:
     """One numbered card per shop, largest order first, each with its one action and a Done tick."""
     done, pushed = state.get("done", set()), state.get("pushed", {})
     order = sorted(prop.platforms, key=lambda p: -prop.subtotals[p])
@@ -426,7 +453,7 @@ def _order_cards(result: CompareResult, prop: Proposal, settings: Settings, adap
         lines = [(m.offer, m.request.qty) for m in ms]
         items = "".join(
             f"<li><span class=withimg>{_img(m.offer, 'mini')}<span><b>{m.request.qty} ×</b> {_link(m.offer)}"
-            f"{'' if m.exact else ' <span class=warn>close match</span>'}</span></span><span>{m.line_total:,.2f}</span></li>"
+            f"{'' if m.exact else ' <span class=warn>close match</span>'}{_price_note(m.offer, usual)}</span></span><span>{m.line_total:,.2f}</span></li>"
             for m in ms)
         fee = prop.fees[platform]
         name = label(settings, platform)
@@ -446,19 +473,39 @@ def _order_cards(result: CompareResult, prop: Proposal, settings: Settings, adap
                       f"Copy list and open {escape(name)}</button>")
         tick = _button(base and f"{base}/done", q, "Mark as not placed" if is_done else "Done: order placed",
                        {"shop": platform, "done": 0 if is_done else 1}, "quiet" if not is_done else "link")
+        paid = state.get("paid", {}).get(platform)
+        real = (f"<form method=post action='{escape(base)}/paid{q}' class=paid><input type=hidden name=shop value='{escape(platform)}'>"
+                f"<label>What did you really pay? (EGP)<input name=paid inputmode=decimal autocomplete=off placeholder="
+                f"'{prop.subtotals[platform] + fee:,.2f}' value='{'' if paid is None else f'{paid:.2f}'}'></label>"
+                f"<button class='quiet small'>Save</button></form>") if base and is_done else ""
         cards.append(f"<article class='order{' done' if is_done else ''}' id=order-{k}>"
                      f"<header><span class=eyebrow>Order {k} of {len(order)}</span>{'<span class=ok>Placed</span>' if is_done else ''}</header>"
                      f"<div class=row><h3>{escape(name)}</h3><span class=num>{prop.subtotals[platform] + fee:,.2f}</span></div>"
                      f"<div class='muted small'>{count} item{'s' if count != 1 else ''} · items {prop.subtotals[platform]:,.2f} · "
-                     f"fees {fee:,.2f}</div><ul>{items}</ul><div class=actions>{action}{tick}</div></article>")
+                     f"fees {fee:,.2f}</div><ul>{items}</ul><div class=actions>{action}{tick}</div>{real}</article>")
     placed = len(done & set(order))
     head = (f"<p class=progress><b>{placed} of {len(order)}</b> order{'s' if len(order) != 1 else ''} placed</p>"
             if base and len(order) > 1 else "")
     return head + "<div class=orders>" + "".join(cards) + "</div>"
 
 
+def _price_note(offer, usual) -> str:
+    """Is this a good price for this product? Said only after prices from 3 different days."""
+    seen = usual(offer) if usual else None
+    if not seen or seen[2] < 3:
+        return ""
+    normal, lowest, _ = seen
+    if offer.price <= lowest * 1.005 and offer.price <= normal * 0.97:
+        return f" <span class=good>Lowest in 90 days, usually {normal:,.2f}</span>"
+    if offer.price <= normal * 0.95:
+        return f" <span class=good>Good price, usually {normal:,.2f}</span>"
+    if offer.price >= normal * 1.05:
+        return f" <span class=high>Usually {normal:,.2f}, lowest {lowest:,.2f}</span>"
+    return ""
+
+
 def _plan_html(result: CompareResult, prop: Proposal, settings: Settings, adapters: dict[str, Adapter],
-               base: str | None = None, q: str = "", state: dict | None = None) -> str:
+               base: str | None = None, q: str = "", state: dict | None = None, usual=None) -> str:
     shops = " and ".join(label(settings, p) for p in prop.platforms)
     split = "one order" if len(prop.platforms) == 1 else f"{len(prop.platforms)} orders"
     missing = ("<p class='warn small'>Not found anywhere: " + escape("; ".join(result.items[i].request.query for i in prop.missing))
@@ -470,10 +517,10 @@ def _plan_html(result: CompareResult, prop: Proposal, settings: Settings, adapte
                   f"{escape(label(settings, single.platforms[0]))} ({_egp(single.total)}).</p>")
     unknown = [label(settings, p) for p in prop.platforms if p in result.unverified_fees]
     fee_note = (f"<p class='notice small'><b>Fees not known</b> for {escape(' and '.join(unknown))}, so they count as 0 here. "
-                "The real total can be higher.</p>") if unknown else ""
+                "The real total can be higher.</p><!--fees-->") if unknown else ""
     return (f"<div class=head><h2 id=plan>Best plan</h2>{_tag(prop.total, big=True)}</div>"
             f"<p class='muted small'>{escape(shops)}, {split}</p>{saving}{fee_note}{missing}"
-            f"{_order_cards(result, prop, settings, adapters, base, q, state or {})}<!--cart-push-->")
+            f"{_order_cards(result, prop, settings, adapters, base, q, state or {}, usual)}<!--cart-push-->")
 
 
 FOLD_AFTER = 4  # shops shown per item and in the one-shop table; the rest fold away (19 shops made 25 phone screens)
@@ -757,7 +804,7 @@ def _orders_html(result: CompareResult, settings: Settings, options: dict | None
 
 def to_html(result: CompareResult, settings: Settings, adapters: dict[str, Adapter],
             base: str | None = None, token: str | None = None, learned: dict[str, int] | None = None,
-            options: dict | None = None, undo: bool = False, orders: dict | None = None) -> str:
+            options: dict | None = None, undo: bool = False, orders: dict | None = None, usual=None) -> str:
     """``base`` (like "/r/<id>") turns on the pick / not this / change buttons, quantities and order limits."""
     q = f"?t={escape(token)}" if token else ""
     n = len(result.items)
@@ -767,7 +814,7 @@ def to_html(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
               f"Check the total in the app before you pay.</p>"
               f"{steps_html(4 if result.best and not any(r.needs_pick for r in result.items) else 3)}")
     pending = [r for r in result.items if r.needs_pick]
-    plan = (_plan_html(result, result.best, settings, adapters, base, q, orders) if result.best
+    plan = (_plan_html(result, result.best, settings, adapters, base, q, orders, usual) if result.best
             else f"<h2>No plan yet</h2><p class=muted>{escape(_no_plan(result))}</p>")
     notice = (f"<p class=notice><b>Not final.</b> Several products fit {len(pending)} line{'s' if len(pending) != 1 else ''}. "
               "Choose yours below; shopper remembers it for next time.</p>") if pending else ""

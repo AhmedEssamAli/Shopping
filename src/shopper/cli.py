@@ -25,7 +25,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from .app import App
+from .app import HOUSEHOLD, App
 from .browser import capture, login
 from .config import load_settings
 from .models import ItemRequest
@@ -148,6 +148,10 @@ async def _cmd_watch_check(args) -> None:
         for w in app.store.list_watches():
             print(f"#{w.id} chat {w.chat_id}: {w.query} -> {w.last_price} ({w.last_platform})")
         print("\n".join(a.text for a in alerts) or "No alerts.")
+        for a in alerts:
+            title, _, rest = a.text.partition("\n")
+            await app.notify(title, rest.split("\n")[0], a.url)
+        alerts = [a for a in alerts if a.chat_id != HOUSEHOLD]  # those were made in the app
         if alerts and app.settings.telegram_token:
             # This check saved the new prices, so the bot will not alert again: send them now.
             from telegram import Bot
@@ -303,6 +307,37 @@ async def backup_loop(app) -> None:
         await asyncio.sleep(24 * 3600)
 
 
+async def home_pc_loop(app) -> None:
+    """Find the phone address by itself, and keep the PC awake while it is plugged in, if you chose that."""
+    from . import phone
+
+    s = app.settings
+    while True:
+        try:
+            if s.web_base_url.startswith("http://127.0.0.1"):  # .env has no phone address: use Tailscale's
+                found = await asyncio.to_thread(phone.state, s.web_port)
+                s.web_base_url = found.url or s.web_base_url
+            keep_awake(app.store.pref("keep_awake") == "1")
+        except Exception as e:
+            print(f"Phone address check failed: {type(e).__name__}: {e}")
+        await asyncio.sleep(60)
+
+
+def keep_awake(on: bool) -> bool:
+    """Tell Windows not to sleep while plugged in. Closing the lid still sleeps, as Windows is set to."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    class Power(ctypes.Structure):
+        _fields_ = [("ac", ctypes.c_byte), ("flag", ctypes.c_byte), ("percent", ctypes.c_byte), ("saver", ctypes.c_byte),
+                    ("left", ctypes.c_ulong), ("full", ctypes.c_ulong)]
+    p = Power()
+    plugged = bool(ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(p))) and p.ac == 1
+    ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x1 if on and plugged else 0))
+    return on and plugged
+
+
 def ensure_web_token(home: Path) -> str:
     """A random access key for the web page, created once and kept in SHOPPER_HOME."""
     import secrets
@@ -328,7 +363,7 @@ async def _cmd_serve(args) -> None:
         s.web_token = ensure_web_token(s.home)
         print("WEB_TOKEN was empty, so the web page was open to anyone who can reach it. Using the key saved in "
               f"{s.home / 'web_token'} instead; put it in .env as WEB_TOKEN to keep it.")
-    server = uvicorn.Server(uvicorn.Config(create_app(app), host=s.web_host, port=s.web_port, log_level="info"))
+    server = uvicorn.Server(uvicorn.Config(create_app(app), host=s.web_host, port=s.web_port, log_level="info", timeout_graceful_shutdown=5))
     bot = None
     loop_task = None
     if s.telegram_token:
@@ -337,10 +372,12 @@ async def _cmd_serve(args) -> None:
         await setup_menu(bot)
         await bot.start()
         await bot.updater.start_polling()
-        loop_task = asyncio.create_task(watch_loop(app, bot, s.watch_interval_hours * 3600))
-        print(f"Telegram bot running. Watches re-checked every {s.watch_interval_hours:g} h.")
+        print("Telegram bot running.")
     else:
-        print("TELEGRAM_BOT_TOKEN not set: web page only.")
+        print("TELEGRAM_BOT_TOKEN not set: the app works without it.")
+    loop_task = asyncio.create_task(watch_loop(app, bot, s.watch_interval_hours * 3600))
+    print(f"Watches re-checked every {s.watch_interval_hours:g} h.")
+    app.stop = lambda code: (app.exit_codes.append(code), setattr(server, "should_exit", True))
     print(f"Web page: {s.web_base_url}/{'?t=' + s.web_token if s.web_token else ''}")
     async def warm_talabat() -> None:  # one shop at a time, so talabat sees a polite request rate
         for name, a in app.adapters.items():
@@ -351,10 +388,12 @@ async def _cmd_serve(args) -> None:
                     print(f"{a.label}: catalogue download failed: {e}")
     warm = asyncio.create_task(warm_talabat())  # so the first search is fast
     saver = asyncio.create_task(backup_loop(app))
+    helper = asyncio.create_task(home_pc_loop(app))
     try:
         await server.serve()
     finally:
         saver.cancel()
+        helper.cancel()
         warm.cancel()
         if loop_task:
             loop_task.cancel()
@@ -363,6 +402,8 @@ async def _cmd_serve(args) -> None:
             await bot.stop()
             await bot.shutdown()
         await app.close()
+    if app.exit_codes:
+        sys.exit(app.exit_codes[-1])
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -118,7 +118,7 @@ def test_home_page_list_chips_recent_and_shops(tmp_path):
     rid = page.url.path.split("/")[-1]
     client.post(f"/r/{rid}/pick?t=k", data={"item": 0, "card": app.results[rid].items[0].cards[0].key})
     home = client.get("/?t=k").text
-    assert "Products you chose before" in home and "data-line='Nescafe classic 200g'" in home
+    assert "What you usually buy" in home and "data-line='Nescafe classic 200g'" in home
     assert "Recent comparisons" in home and f"/r/{rid}?t=k" in home and "2 items: Nescafe classic 200g, rice 5kg" in home
     assert "<b>Live</b>" in home
     client.post("/list/remove?t=k", data={"index": 0})

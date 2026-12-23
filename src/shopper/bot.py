@@ -33,7 +33,7 @@ from telegram import (BotCommand, ForceReply, InlineKeyboardButton, InlineKeyboa
 from telegram.constants import ChatAction
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler, ContextTypes, MessageHandler, filters
 
-from .app import App
+from .app import HOUSEHOLD, App
 from .entry import Entry, entry_of, read_entry, size_text, suggest
 from .units import parse_size
 from .report import label
@@ -849,12 +849,16 @@ def build_bot(core: App) -> Application:
     return bot
 
 
-async def watch_loop(core: App, bot: Application, interval_s: float, first_delay_s: float = 60) -> None:
-    """Re-price every watch on a timer and message the owner when one fires."""
+async def watch_loop(core: App, bot: Application | None, interval_s: float, first_delay_s: float = 60) -> None:
+    """Re-price every watch on a timer. Alerts go to the app, and to Telegram for watches made there."""
     await asyncio.sleep(first_delay_s)
     while True:
         try:
             for alert in await check_watches(core):
+                title, _, rest = alert.text.partition("\n")
+                await core.notify(title, rest.split("\n")[0], alert.url)
+                if bot is None or alert.chat_id == HOUSEHOLD:
+                    continue
                 try:  # one message that fails must not lose the alerts after it
                     await bot.bot.send_message(alert.chat_id, alert.text, disable_web_page_preview=True,
                                                reply_markup=alert_keyboard(alert))

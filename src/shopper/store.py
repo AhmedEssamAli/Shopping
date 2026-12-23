@@ -23,6 +23,11 @@ CREATE TABLE IF NOT EXISTS prefs (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS named_lists (name TEXT, pos INTEGER, query TEXT, qty INTEGER);
 CREATE TABLE IF NOT EXISTS events (at TEXT, kind TEXT, rid TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS snapshots (id TEXT PRIMARY KEY, at TEXT, data TEXT);
+CREATE TABLE IF NOT EXISTS orders (
+  rid TEXT, shop TEXT, at TEXT, items REAL, planned REAL, paid REAL, of INTEGER, alone REAL, PRIMARY KEY (rid, shop)
+);
+CREATE TABLE IF NOT EXISTS notices (id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, title TEXT, body TEXT, url TEXT, seen INTEGER);
+CREATE TABLE IF NOT EXISTS devices (endpoint TEXT PRIMARY KEY, p256dh TEXT, auth TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS watches (
   id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER, query TEXT, target REAL,
   last_price REAL, last_platform TEXT, last_url TEXT, checked_at TEXT
@@ -81,6 +86,10 @@ class Store:
         self.db.execute("INSERT OR REPLACE INTO prefs VALUES (?,?)", (key, value))
         self.db.commit()
 
+    def prefs(self, prefix: str) -> dict[str, str]:
+        """Every setting that starts with ``prefix``, by the rest of its name."""
+        return {k[len(prefix):]: v for k, v in self.db.execute("SELECT key, value FROM prefs") if k.startswith(prefix)}
+
     def recent_names(self, word: str, limit: int = 400) -> list[str]:
         """Listing names seen before that contain ``word``, newest first (for suggestions)."""
         rows = self.db.execute("SELECT name FROM offers WHERE name LIKE ? GROUP BY name ORDER BY MAX(fetched_at) DESC LIMIT ?",
@@ -99,6 +108,81 @@ class Store:
             "SELECT fetched_at, price FROM offers WHERE platform=? AND sku=? ORDER BY fetched_at", (platform, sku)
         )
         return list(rows)
+
+    def usual_price(self, o: Offer, days: int = 90) -> tuple[float, float, int] | None:
+        """(usual, lowest, days seen) for one listing: the median and the minimum of its daily lowest prices."""
+        if not o.sku:
+            return None
+        since = (now_utc() - timedelta(days=days)).isoformat()
+        prices = sorted(r[0] for r in self.db.execute(
+            "SELECT MIN(price) FROM offers WHERE platform=? AND sku=? AND name=? AND fetched_at>=? GROUP BY substr(fetched_at, 1, 10)",
+            (o.platform, o.sku, o.name, since)))
+        n = len(prices)
+        return ((prices[n // 2] + prices[(n - 1) // 2]) / 2, prices[0], n) if n else None
+
+    # Orders you placed: what the plan said and what you really paid.
+    def place_order(self, rid: str, shop: str, items: float, planned: float, of: int, alone: float | None) -> None:
+        """``alone``: the whole basket at the cheapest single shop that had everything. Keeps a total typed before."""
+        self.db.execute("INSERT INTO orders VALUES (?,?,?,?,?,NULL,?,?) ON CONFLICT(rid, shop) DO UPDATE SET "
+                        "items=excluded.items, planned=excluded.planned, of=excluded.of, alone=excluded.alone",
+                        (rid, shop, now_utc().isoformat(), items, planned, of, alone))
+        self.db.commit()
+
+    def drop_order(self, rid: str, shop: str) -> None:
+        self.db.execute("DELETE FROM orders WHERE rid=? AND shop=?", (rid, shop))
+        self.db.commit()
+
+    def set_paid(self, rid: str, shop: str, paid: float | None) -> bool:
+        cur = self.db.execute("UPDATE orders SET paid=? WHERE rid=? AND shop=?", (paid, rid, shop))
+        self.db.commit()
+        return cur.rowcount > 0
+
+    def orders(self, rid: str | None = None) -> list[dict]:
+        cur = self.db.execute("SELECT rid, shop, at, items, planned, paid, of, alone FROM orders "
+                              + ("WHERE rid=? " if rid else "") + "ORDER BY at", (rid,) if rid else ())
+        return [dict(zip(("rid", "shop", "at", "items", "planned", "paid", "of", "alone"), row)) for row in cur]
+
+    # Notices: what shopper told you (price drops, a shop that stopped working), newest first.
+    def add_notice(self, title: str, body: str, url: str) -> None:
+        self.db.execute("INSERT INTO notices (at, title, body, url, seen) VALUES (?,?,?,?,0)",
+                        (now_utc().isoformat(), title, body, url))
+        self.db.execute("DELETE FROM notices WHERE id <= (SELECT MAX(id) FROM notices) - 50")
+        self.db.commit()
+
+    def notices(self, limit: int = 8) -> list[tuple[str, str, str, str, int]]:
+        return list(self.db.execute("SELECT at, title, body, url, seen FROM notices ORDER BY id DESC LIMIT ?", (limit,)))
+
+    def unseen(self) -> int:
+        return self.db.execute("SELECT COUNT(*) FROM notices WHERE seen=0").fetchone()[0]
+
+    def see_notices(self) -> None:
+        self.db.execute("UPDATE notices SET seen=1")
+        self.db.commit()
+
+    # Phones and laptops that turned notifications on.
+    def add_device(self, endpoint: str, p256dh: str, auth: str) -> None:
+        self.db.execute("INSERT OR REPLACE INTO devices VALUES (?,?,?,?)", (endpoint, p256dh, auth, now_utc().isoformat()))
+        self.db.commit()
+
+    def devices(self) -> list[dict]:
+        return [dict(zip(("endpoint", "p256dh", "auth"), r)) for r in self.db.execute("SELECT endpoint, p256dh, auth FROM devices")]
+
+    def delete_device(self, endpoint: str) -> None:
+        self.db.execute("DELETE FROM devices WHERE endpoint=?", (endpoint,))
+        self.db.commit()
+
+    def common_lines(self, limit: int = 12, comparisons: int = 80) -> list[tuple[str, int]]:
+        """(line, times) you compare most, from the latest comparisons."""
+        from collections import Counter
+
+        rows = self.db.execute("SELECT lines FROM results WHERE lines IS NOT NULL ORDER BY created_at DESC LIMIT ?", (comparisons,))
+        seen: Counter = Counter()
+        spelled: dict[str, str] = {}
+        for (text,) in rows:
+            for q in {q.strip() for q, _ in json.loads(text)}:
+                spelled.setdefault(q.lower(), q)  # the newest spelling
+                seen[q.lower()] += 1
+        return [(spelled[k], n) for k, n in seen.most_common(limit)]
 
     def save_result(self, html: str) -> str:
         rid = secrets.token_urlsafe(6)

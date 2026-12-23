@@ -2,6 +2,7 @@
 from your phone over Tailscale; links carry WEB_TOKEN so only you can open them."""
 from __future__ import annotations
 
+import json
 import logging
 import re
 import secrets
@@ -14,10 +15,12 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from . import pwa
+import asyncio
+
+from . import panel, pwa
 from .app import App
 from .models import now_utc
-from .entry import compose, entry_of
+from .entry import compose, entry_of, read_entry
 from .saved import SNAPSHOT_DAYS
 from .report import ROW_LISTS, fields_html, item_row, page, stepper, steps_html
 
@@ -31,7 +34,8 @@ def _local(iso: str) -> str:
 
 
 log = logging.getLogger(__name__)
-ERRORS = {404: "Page not found", 410: "This comparison is closed", 400: "Something is missing", 500: "Something went wrong"}
+FAST_S = 0.8  # a search that ends within this time needs no progress page
+ERRORS = {409: "Not now", 404: "Page not found", 410: "This comparison is closed", 400: "Something is missing", 500: "Something went wrong"}
 
 
 # The item rows: "Searches for" preview, − / + quantity, add and remove rows, chips into the paste box.
@@ -56,8 +60,32 @@ FORM_SCRIPT = ("<script>const prev=r=>{const v=n=>(r.querySelector(`[name=${n}]`
                ".cloneNode(true);r.querySelectorAll('input,select').forEach(i=>i.value='');r.querySelector('.preview').textContent='';"
                "rows.append(r);r.querySelector('input').focus()});"
                "document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{"
-               "const t=document.getElementById('items');t.value=(t.value.trim()?t.value.trim()+'\\n':'')+b.dataset.line;"
-               "t.focus();b.disabled=true}))</script>")
+               "const N=['item','brand','kind','amount','unit','pieces'],v=JSON.parse(b.dataset.row),g=(r,n)=>r.querySelector(`[name=${n}]`),"
+               "all=()=>[...rows.querySelectorAll('.itemrow')],y=scrollY;let r=all().find(r=>N.every((n,i)=>g(r,n).value===v[i]));"
+               "if(r)g(r,'qty').value=(parseInt(g(r,'qty').value)||1)+1;else{r=all().find(r=>!g(r,'item').value.trim());"
+               "if(!r){document.getElementById('addrow').click();r=all().pop();document.activeElement.blur()}"
+               "N.forEach((n,i)=>g(r,n).value=v[i]);g(r,'qty').value=1}"
+               "scrollTo(0,y);prev(r);count();b.classList.add('on');r.dispatchEvent(new Event('input',{bubbles:true}))}))</script>")
+
+# The app's tabs are sections of one page, so switching needs no request. An address like #fees opens its tab.
+TAB_FIRST = ("<script>const TABS={go:'',list:'lists',lists:'lists',orders:'orders',recent:'orders',watches:'prices',notices:'prices',"
+             "fees:'settings',area:'settings',prices:'settings',app:'settings',pc:'settings',shops:'settings'},"
+             "openTab=()=>{const h=location.hash.slice(1),k=h.split('-')[0];"
+             "document.documentElement.dataset.tab=(k==='go'?h.slice(3):TABS[k])||'shop'};openTab()</script>")
+TAB_SCRIPT = ("<script>(()=>{const show=()=>{openTab();const n=document.documentElement.dataset.tab;"
+              "document.querySelectorAll('.tabs a').forEach(a=>{a.dataset.go===n?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});"
+              "const h=location.hash.slice(1),e=h&&!h.startsWith('go-')&&document.getElementById(h);"
+              "if(e){const d=e.closest('details');if(d)d.open=true;e.scrollIntoView()}else scrollTo(0,0);"
+              "const b=document.querySelector('.tabs .badge');if(n==='prices'&&b){b.remove();fetch('/notices/seen__Q__',{method:'POST'})}};"
+              "addEventListener('hashchange',show);if(location.hash)show();else openTab()})()</script>")
+
+
+def row_values(line: str) -> str:
+    """A typed line as the item form's fields: item, brand, type, amount, unit, pieces."""
+    e = read_entry(line)
+    m = re.fullmatch(r"([\d.]+)\s*([a-zA-Z]+)", e.size or "")
+    amount, unit = (m.group(1), "L" if m.group(2).lower() == "l" else m.group(2).lower()) if m else ("", "")
+    return json.dumps([e.item, e.brand, e.type, amount, unit, str(e.pieces) if e.pieces > 1 else ""], ensure_ascii=False)
 
 # Keeps the list you are typing on this phone or PC (localStorage) until it is compared or saved, so a
 # locked phone, a refresh or a failed search does not lose it. "kept" shows when lines came back.
@@ -132,13 +160,13 @@ def create_app(core: App) -> FastAPI:
         body = f"<div class='panel plan'><p>{escape(detail)}</p></div>"
         return HTMLResponse(page(title, body, f"<h1>{escape(title)}</h1>"), status_code=exc.status_code)
 
-    async def run_or_explain(requests, **kw):
-        try:
-            return await core.run(requests, **kw)
-        except Exception as e:
-            log.exception("compare failed")
-            raise HTTPException(status_code=500, detail=f"The comparison failed ({type(e).__name__}: {e}). "
-                                "Try again; if it repeats, check that Shopping Chrome is open.") from e
+    async def begin(requests, t: str | None, then=None, **kw) -> RedirectResponse:
+        """Start the search in the background. A fast one opens its result at once; the rest show their progress."""
+        job = core.start(requests, then=then, **kw)
+        await asyncio.wait({job.task}, timeout=FAST_S)
+        if job.error:
+            raise HTTPException(status_code=500, detail=job.error)
+        return RedirectResponse(f"/r/{job.rid}{q(t)}" if job.rid else f"/wait/{job.id}{q(t)}", status_code=303)
 
     def check(t: str | None) -> None:
         if token and not (t and secrets.compare_digest(t, token)):
@@ -211,7 +239,7 @@ def create_app(core: App) -> FastAPI:
                 groups.setdefault(p.status, []).append(p.label)
         rows = "".join(f"<p class=small><b>{escape(STATUS.get(k, k))}</b><br>{escape(', '.join(sorted(v)))}</p>"
                        for k, v in sorted(groups.items(), key=lambda kv: list(STATUS).index(kv[0]) if kv[0] in STATUS else 9))
-        return f"<h2>Shops</h2><div class=panel>{rows}</div>"
+        return f"<h2 id=shops>How each shop is read</h2><div class=panel>{rows}</div>"
 
     @api.get("/", response_class=HTMLResponse)
     async def home(t: str | None = Query(None)):
@@ -219,23 +247,29 @@ def create_app(core: App) -> FastAPI:
         header = (f"<span class=eyebrow>Groceries delivered to {escape(core.settings.area_name)}</span>"
                   f"<h1>What do you need?</h1><p>Add your items. shopper checks every shop that delivers to you "
                   f"and finds the cheapest way to buy them, after fees.</p>{steps_html(1)}")
-        chosen = core.memory.chosen_lines()
-        chips = ("<p class='muted small' style='margin:12px 0 6px'>Products you chose before</p><div class=chips>"
-                 + "".join(f"<button type=button class=chip data-line='{escape(line)}' title='{escape(words)}'>{escape(line)}</button>"
-                           for line, words in chosen) + "</div>") if chosen else ""
+        # What you buy most, then products you chose: one tap fills a row, a second tap makes it two.
+        usual = {line.lower(): (line, f"compared {n} times" if n > 1 else "compared once") for line, n in core.store.common_lines()}
+        for line, words in core.memory.chosen_lines():
+            usual[line.lower()] = (line, words or "chosen before")
+        chips = ("<p class='muted small' style='margin:0 0 6px'>What you usually buy: tap to add, tap again for one more</p>"
+                 "<div class='chips usual'>" + "".join(
+                     f"<button type=button class=chip data-line='{escape(line)}' data-row='{escape(row_values(line))}' "
+                     f"title='{escape(words)}'>{escape(line)}</button>" for line, words in list(usual.values())[:16])
+                 + "</div>") if usual else ""
+        busy = "".join(f"<p class='notice small'><b>Searching now:</b> {job.answered} of {len(job.shops)} shops finished. "
+                       f"<a href='/wait/{job.id}{q(t)}'>Show the progress</a></p>" for job in core.jobs.values() if job.running)
         guide = READING_RULES
         form = (f"<form method=post action='/compare{q(t)}' class='panel plan'>"
-                f"<h2 style='margin:0 0 6px'>What do you want to buy?</h2>"
-                f"<p class='muted small' style='margin:0 0 10px'>One item per row. Only the item is required. Every field "
+                f"{busy}{chips}<p class='muted small' style='margin:0 0 10px'>One item per row. Only the item is required. Every field "
                 f"you fill must match; every field you leave empty is open.</p>"
                 f"<p class='notice small' id=kept hidden><b>Your unfinished list is back.</b> "
                 f"<button type=button class=link id=fresh>Start a new one</button></p>"
                 f"<div id=rows>{item_row() * 2}</div>{ROW_LISTS}{past_list()}<button type=button class=quiet id=addrow>Add another item</button>{guide}"
-                f"<details class=choose{' open' if chosen else ''}><summary>Or paste a list</summary>"
+                f"<details class=choose><summary>Or paste a list</summary>"
                 f"<p class='muted small' style='margin:8px 0'>One item per line: <code>2 Juhayna full cream milk 1L</code>, or "
                 f"exactly by field: <code>milk | Juhayna | full cream | 1L | | 2</code>. Arabic works too. "
                 f"You check every line before the search.</p>"
-                f"<textarea id=items name=items></textarea>{chips}</details>"
+                f"<textarea id=items name=items></textarea></details>"
                 f"<details class=choose><summary>Options</summary>"
                 f"<p class=small><label><input type=checkbox name=exact value=1> Exact matches only</label></p>"
                 f"<p class=small><label>Most orders to split into <input name=max_orders type=number min=1 max=4 "
@@ -272,20 +306,24 @@ def create_app(core: App) -> FastAPI:
                       for act, txt, cls in (("review", "Review and compare", "small"), ("use", "Make it my list", "quiet small"),
                                             ("delete", "Delete", "link")))
             + "</span></li>" for nm, k in named) + "</ul></div>") if named else "")
-        recent = core.store.recent_results()
-        past = ("<h2>Recent comparisons</h2><div class=panel><ul class=list>" + "".join(
+        recent = core.store.recent_results(12)
+        past = ("<h2 id=recent>Recent comparisons</h2><div class=panel><ul class=list>" + "".join(
             f"<li><a href='/r/{escape(rid)}{q(t)}'>{escape(summary or 'Comparison')}</a>"
             f"<span class=rowactions><span class='muted small'>{_local(when)}</span>"
             + (f"<form method=post action='/r/{escape(rid)}/reorder{q(t)}' class=inline><button class='quiet small'>Buy again</button></form>"
                if core.store.result_lines(rid) or rid in core.results else "") + "</span></li>" for rid, when, summary in recent)
                 + "</ul></div>") if recent else ""
-        return pwa.add_head(page("Compare a basket", form + saved + past + await areas_html(t) + app_prices_html(t) + shops_html() + FORM_SCRIPT + DRAFT_SCRIPT, header), t)
+        tab = lambda name, body: f"<section class=tab id=tab-{name}>{body}</section>"  # noqa: E731
+        body = (TAB_FIRST + tab("shop", form) + tab("lists", saved) + tab("orders", panel.savings_html(core) + past)
+                + tab("prices", panel.watches_html(core, q(t)))
+                + tab("settings", panel.app_html(core, q(t)) + panel.shops_html(core, q(t)) + await areas_html(t)
+                      + app_prices_html(t) + shops_html())
+                + FORM_SCRIPT + DRAFT_SCRIPT + TAB_SCRIPT.replace("__Q__", q(t)))
+        return pwa.add_head(page("shopper", body, header), t, unseen=core.store.unseen())
 
     @api.post("/prices/screenshot")
     async def app_screenshot(shop: str = Form(""), image: UploadFile = File(...), t: str | None = Query(None)):
         check(t)
-        import asyncio
-
         from .adapters.appshop import read_screenshot
 
         plat = core.settings.platforms.get(shop)
@@ -369,8 +407,14 @@ def create_app(core: App) -> FastAPI:
             raise HTTPException(status_code=400, detail="The list is empty. Fill in at least one item.")
         if items.strip():  # a pasted list is checked line by line before any search
             return review_page(requests, t, max_orders, bool(exact))
-        _, _, rid = await run_or_explain(requests, max_orders=max_orders, exact_only=bool(exact))
-        return RedirectResponse(f"/r/{rid}{q(t)}", status_code=303)
+        return await begin(requests, t, max_orders=max_orders, exact_only=bool(exact))
+
+    @api.post("/share", response_class=HTMLResponse)
+    async def share(title: str = Form(""), text: str = Form(""), url: str = Form(""), t: str | None = Query(None)):
+        """Android's share menu: a list from WhatsApp or notes opens in the review step."""
+        check(t)
+        requests = await core.parse_async(text or title) if (text or title).strip() else []
+        return review_page(requests, t, core.settings.max_orders, False) if requests else RedirectResponse(f"/{q(t)}", status_code=303)
 
     @api.post("/list/{action}")
     async def household_list(action: str, items: str = Form(""), index: int = Form(-1), line: str | None = Form(None),
@@ -403,8 +447,8 @@ def create_app(core: App) -> FastAPI:
         else:
             raise HTTPException(status_code=404)
         if action in ("add", "save"):  # tells the page that the typed lines are safe in the list now
-            return RedirectResponse(f"/{q(t)}{'&' if t else '?'}added=1", status_code=303)
-        return RedirectResponse(f"/{q(t)}#list-{index}" if action == "qty" else f"/{q(t)}", status_code=303)
+            return RedirectResponse(f"/{q(t)}{'&' if t else '?'}added=1#go-lists", status_code=303)
+        return RedirectResponse(f"/{q(t)}#{f'list-{index}' if action == 'qty' else 'go-lists'}", status_code=303)
 
     @api.get("/r/{rid}", response_class=HTMLResponse)
     async def result(rid: str, t: str | None = Query(None)):
@@ -428,6 +472,7 @@ def create_app(core: App) -> FastAPI:
         if result is not None and rid in core.push_log:
             html = html.replace("<!--cart-push-->", "<p class='muted small'>Added to your carts already: "
                                 + escape("; ".join(core.push_log[rid])) + "</p>", 1)
+        html = html.replace("<!--fees-->", panel.ask_fees_html(core, rid, q(t)) if result is not None else "", 1)
         return pwa.add_head(html.replace("</body>", DRAFT_DONE + "</body>", 1), t)
 
     @api.post("/r/{rid}/push")
@@ -570,11 +615,13 @@ def create_app(core: App) -> FastAPI:
         result = core.results.get(rid)
         if result is None:
             gone("gone")
-        _, _, new = await run_or_explain([r.request for r in result.items], max_orders=result.max_orders,
-                                         exact_only=result.exact_only)
-        if result.excluded or result.brands:  # fresh prices, same filters
-            core.set_filter(new, set(result.shops), set(result.brands))
-        return RedirectResponse(f"/r/{new}{q(t)}", status_code=303)
+        def same_filters(new: str) -> None:
+            if result.excluded or result.brands:
+                core.set_filter(new, set(result.shops), set(result.brands))
+        return await begin([r.request for r in result.items], t, then=same_filters, max_orders=result.max_orders,
+                           exact_only=result.exact_only)
+
+    panel.register(api, core, check, q)
 
     @api.post("/r/{rid}/{action}")
     async def feedback(rid: str, action: str, item: int = Form(...), card: str | None = Form(None),
