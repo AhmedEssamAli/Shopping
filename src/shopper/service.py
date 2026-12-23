@@ -9,10 +9,10 @@ from datetime import datetime
 from .adapters import Adapter, NotCalibrated
 from .config import Settings
 from .matching import ValueTip, best_match, value_tip
-from .memory import Memory, ProductCard, Recall, brand_of, offer_id, product_cards
+from .memory import SHOWN, Memory, ProductCard, Recall, brand_of, differences, offer_id, product_cards, second_cards
 from .models import ItemRequest, Match, Offer, PlatformFees, Proposal, now_utc
 from .optimizer import best_single, optimise
-from .rules import keep_nearest, line_brand, replacement, same_brand, wider_phrase
+from .rules import SECOND, keep_nearest, line_brand, prefer_second, replacement, same_brand, second_choice, wider_phrase
 from .units import strip_sizes
 
 log = logging.getLogger(__name__)
@@ -45,7 +45,23 @@ class ItemResult:
     def needs_pick(self) -> bool:
         """More than one distinct product fits the line and you have not chosen yet."""
         # Brands alone do not ask: an empty brand field means any brand, cheapest wins.
-        return not self.pinned and not self.settled and len({c.group for c in self.cards if c.exact}) > 1
+        return not self.pinned and not self.settled and bool(self.differ)
+
+    @property
+    def shown(self) -> list[ProductCard]:
+        """The first cards: they decide whether to ask, and passing them over is an answer."""
+        return self.cards[:SHOWN]
+
+    @property
+    def differ(self) -> dict[str, list[str]]:
+        """Why shopper asks: size, pack type or type, with the values to choose from."""
+        return differences([c for c in self.shown if c.exact])
+
+    def others(self, excluded: set[str] = frozenset()) -> list[ProductCard]:
+        """What could be your second choice, from the offers already found."""
+        if not self.pinned:
+            return []
+        return second_cards(self.request, self.recall, [o for p, offers in self.candidates.items() if p not in excluded for o in offers])
 
 
 @dataclass
@@ -95,11 +111,14 @@ def match_on(request: ItemRequest, platform: str, offers: list[Offer], recall: R
     if hit:
         return Match(request, hit, 100.0, True, pinned=True)
     target = ItemRequest(recall.canonical, request.qty) if recall.canonical else request
-    if recall.rule != "ask" and recall.pins:  # with a rule, "your product" includes its brand, also one shopper does not know
+    if recall.rule != "ask" and recall.pins and recall.brand:  # with a rule, "your product" includes its brand, also one shopper does not know
         mine = [o for o in offers if same_brand(brand_of(o.name), recall.brand)]
     else:
         mine = offers
     m = best_match(target, mine, recall.avoid, keep)
+    second = second_choice(request, offers, recall) if not (m and m.exact) else None
+    if second:
+        return second
     if recall.rule != "ask" and not (m and m.exact):
         return replacement(request, offers, recall)
     return Match(request, m.offer, m.score, m.exact) if m else None
@@ -110,11 +129,13 @@ async def search_shop(a: Adapter, request: ItemRequest, recall: Recall | None) -
     rule leaves open: "any brand" of a shop that does not sell Juhayna needs a search without "Juhayna"."""
     first = search_phrase(request, recall)
     offers = await a.search(first)
-    wider = wider_phrase(request, recall)
-    if wider and wider.lower() != first.lower() and match_on(request, a.name, offers, recall) is None:
+    second = strip_sizes(recall.second_line) if recall and recall.second else None
+    for more, enough in ((second, lambda m: m and (m.exact or m.replaced == SECOND)), (wider_phrase(request, recall), lambda m: m)):
+        if not more or more.lower() == first.lower() or enough(match_on(request, a.name, offers, recall)):
+            continue
         have = {offer_id(o) for o in offers}
         try:
-            offers = offers + [o for o in await a.search(wider) if offer_id(o) not in have]
+            offers = offers + [o for o in await a.search(more) if offer_id(o) not in have]
         except Exception:  # the first search worked, so its prices still count
             log.warning("%s: the wider search failed", a.name, exc_info=True)
     return offers
@@ -194,6 +215,7 @@ def assemble(result: CompareResult, settings: Settings, adapters: dict[str, Adap
             want = ItemRequest(r.recall.canonical or r.request.query).size
             if want:
                 keep_nearest(r.matches, want)
+        prefer_second(r.matches)
         rejected = r.recall.rejected if r.recall else set()
         r.cards = product_cards(r.request, [o for p, offers in r.candidates.items() if p not in result.excluded
                                             for o in brand_filter(offers, wanted)],

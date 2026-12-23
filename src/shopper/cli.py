@@ -64,6 +64,9 @@ def _cmd_stats(args) -> None:
           "   target under 2 min")
     print(f"  Quantity changes without a new search: {m['qty_changes']}"
           + (f" ({m['qty_changes_per_comparison']} per comparison)" if m["comparisons"] else ""))
+    if m["questions_per_comparison"] is not None:
+        print(f"  \"Which one do you mean?\": {m['questions_per_comparison']:g} per comparison"
+              + (f", {m['questions_per_comparison_before']:g} before" if m["questions_per_comparison_before"] is not None else ""))
     print(f"  Split plans with every order ticked Done: {m['split_plans_all_done']} of {m['split_plans']}"
           + (f" ({m['all_done_pct']}%)" if m["all_done_pct"] is not None else "") + "   target 80%")
 

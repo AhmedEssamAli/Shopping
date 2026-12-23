@@ -239,10 +239,32 @@ A short line like "Nescafe classic 200g" fits several products: a jar, a pouch a
 
 1. **Cards.** The comparison page groups what it found into one card per distinct product: size, pack type (jar, pouch, sachet, ...) and any variant word. Each card lists the platforms that sell it and the price per kg or L. When more than one card fits, the plan says **Not final** and the line says **choose your product**.
 2. **This one.** Press it on the card you mean. The plan is recomputed at once, from the prices already fetched, with no new search. Next time you send the same line, in any spelling ("NESCAFÉ Classic 200 gm" counts as the same), that product wins on the platforms where you chose it. Other platforms are searched and matched with your choice added ("... 200g jar"), so a pouch no longer counts as your jar.
-3. **not this.** Press it under any price in the table. That listing never comes back for that line.
-4. **change.** Press it next to "your product" to choose again.
-5. **In Telegram.** When several products fit a line, the bot sends "Which one do you mean?" with one button per product (size, pack type, lowest price, shops). Tap one; the bot confirms, offers **Choose again**, and sends the updated plan once every line is chosen.
-6. **Words you avoid.** When you pass over a pack or variant word twice and never choose it (for example "sachet"), it stops counting as an exact match on every line that does not ask for it. Choosing it once undoes this.
+3. **Fewer, better questions.** shopper asks only when size, pack type or type really differs. "Egyptian" sugar, a shop that does not say "bag", 105 g against 106 g, or "fillet" against "fillets" are no reason to ask. The question says why it asks ("the pack type differs: jar or pouch") and which one it is ("question 1 of 2"). After an answer, the page goes to the next open question. The same line in other words ("rice 1kg", "1000 g rice") is not asked twice.
+4. **Narrow it.** With three or more products, tap a brand, type, pack or size. Each button shows the lowest price of what is left. Then **Any Juhayna full cream is fine** settles the line for a whole group: the cheapest one wins, now and next time. "lowest per kg" (or L, or piece) marks the best value.
+5. **Second choice.** Under your own product, **Add a second choice** names what to take where yours is missing. shopper looks for it too, marks it as a replacement, and never prefers it because it is cheaper.
+6. **Old choices.** After 6 months, or when the price is 25% above the price you chose it at, the line asks "Is it still right?" with **Keep it** and **Choose again**. The choice stays in use until you change it.
+7. **not this.** Press it under any price in the table. That listing never comes back for that line.
+8. **change.** Press it next to "your product" to choose again.
+9. **In Telegram.** When several products fit a line, the bot sends "Which one do you mean?" with one button per product (size, pack type, lowest price, shops). Tap one; the bot confirms, offers **Choose again**, and sends the updated plan once every line is chosen. Narrowing, second choices and the page below are in the app only.
+10. **Words you avoid.** When you pass over a pack or variant word twice and never choose it (for example "sachet"), it stops counting as an exact match on every line that does not ask for it. Choosing it once undoes this.
+
+**Full cream is the ordinary milk.** "milk 1L" takes full cream (also written "full fat") as an exact match. Skimmed, half cream, low fat and flavoured milk stay a close match until you ask for them.
+
+### What shopper remembers, and how to clear it
+
+**Settings > What shopper remembers** lists every answer: your line, the product, where you chose it, the price and date, your second choice, and what you turned down.
+
+| Button | What it clears | What it costs you |
+|---|---|---|
+| Forget (one item) | The answers for that line | One question |
+| Allow again | One product you turned down, or one avoided word | Nothing |
+| Forget all choices | Every product, second choice, "not this" and "any of these" | A question for every item that fits several products |
+| Forget all choices and everything learned | The same, plus avoided words and the trained model | The same, and matching starts as on the first day |
+
+- **Bring it back** undoes the last one, then the one before, up to 20 steps. An answer you gave in the meantime wins over the old one.
+- Before "Forget all", shopper saves a copy of the database in the backup folder (`before-clear-...`, the last 5 are kept). If the copy fails, nothing is cleared.
+- Prices, orders, lists and your other replacement rules stay. A comparison that is open keeps its plan; the next one asks.
+- The page and `shopper stats` show the average number of questions per comparison, for the last 30 days and before.
 
 ## When your product is missing
 
@@ -257,7 +279,7 @@ Each item can have one replacement rule. shopper keeps it with the item and uses
 | Nearest size | The same product, from half to twice your size, the closest one |
 
 - Set it under the item, on the result page or in the household list: **If it is missing**. **Settings > When your product is missing** sets the rule for every item without its own.
-- **Any of these is fine**, above the product cards (also a button in Telegram), sets **Any brand** for that line: the cheapest wins and shopper does not ask again.
+- **Any of these is fine**, above the product cards (also a button in Telegram), sets **Any brand** for that line, unless you narrowed first: the cheapest wins and shopper does not ask again.
 - Your own product always wins. The plan uses a replacement only where the alternative is a missing item, and marks it: "Replacement, another brand".
 - With any rule except **Ask me**, a product that does not fit the rule stays out. The page says that your rule left the item out.
 - A rule change plans again at once, without a search. A new search asks a shop a second, wider question only when it has nothing that fits.
@@ -288,6 +310,7 @@ src/shopper/
                    noon.py · amazon_eg.py · quick.py (noon Minutes, Amazon Now) · instashop.py
                    appshop.py (Breadfast, Rabbit) · pending.py
   app.py           every open comparison and its order state, shared by the bot and the page
+  memorypage.py    the page "What shopper remembers"
   panel.py         phone link, notifications, fees, watches, savings, program buttons
   desktop.py       the icon: starts, keeps and updates the hidden server; Windows shortcuts
   phone.py         Tailscale link and QR code · notify.py: encrypted notifications
@@ -310,7 +333,7 @@ src/shopper/
   bot.py · web.py · pwa.py (phone app) · cli.py · stats.py
   store.py         SQLite: lists, price history, backups
   saved.py         keeps open comparisons across restarts
-tests/             260 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
+tests/             275 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
 ```
 
 The item tree is rebuilt with `python scripts/build_catalog.py fetch <folder>` (about 15 minutes, public catalogues only) and then `build <folder>` (seconds).

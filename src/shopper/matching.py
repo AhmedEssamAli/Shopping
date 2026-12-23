@@ -25,7 +25,7 @@ VARIANT_WORDS = {
     "lactose", "free", "chocolate", "strawberry", "banana", "vanilla", "caramel", "mango",
     "light", "zero", "diet", "organic", "kids", "sugar", "unsweetened", "flavored",
     "flavoured", "coconut", "almond", "oat", "soy", "barista", "low", "mix", "spicy",
-    "cream", "skimmed", "semi", "half", "full", "fat", "0",
+    "cream", "skimmed", "semi", "half", "full", "fat", "0", "decaf",
     # flavours
     "vinegar", "chili", "chilli", "ranch", "tomato", "cheese", "bbq", "ketchup", "lemon",
     "onion", "sour", "hot", "sweet", "salted", "unsalted", "honey", "mint", "orange", "apple",
@@ -45,6 +45,18 @@ def tokens(text: str) -> list[str]:
     return [w for w in words if w not in STOPWORDS]
 
 
+def one_grade(words: list[str]) -> list[str]:
+    """"full cream" and "full fat" as one word: the ordinary kind of milk or yogurt, so a line that does not name a grade
+    gets it. Half cream, low fat and skimmed stay variants."""
+    out: list[str] = []
+    for w in words:
+        if out and {out[-1], w} in ({"full", "cream"}, {"full", "fat"}):
+            out[-1] = "fullcream"
+        else:
+            out.append(w)
+    return out
+
+
 def has_word(word: str, pool: list[str]) -> bool:
     return any(w == word or fuzz.ratio(w, word) >= _TOKEN_MATCH for w in pool)
 
@@ -57,8 +69,7 @@ def score(request: ItemRequest, offer: Offer, avoid: frozenset[str] = frozenset(
           allow: frozenset[str] = frozenset()) -> Match:
     """``avoid``: extra words that block an exact match, learned from your choices. ``allow``: variant words that a
     replacement rule accepts."""
-    req = tokens(request.query)
-    off = tokens(offer.name)
+    req, off = one_grade(tokens(request.query)), one_grade(tokens(offer.name))
     if not req:
         return Match(request, offer, 0.0, False)
     covered = sum(has_word(w, off) for w in req) / len(req)

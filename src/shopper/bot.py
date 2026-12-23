@@ -87,7 +87,7 @@ COMMANDS = [
 def pick_keyboard(core: App, result: CompareResult, rid: str, i: int) -> InlineKeyboardMarkup:
     """One button per product card: "200g, jar — 300.00 Gourmet, Seoudi"."""
     rows = []
-    for j, c in enumerate(result.items[i].cards):
+    for c in result.items[i].shown:
         shops = ", ".join(label(core.settings, p) for p in c.per_platform())
         other = "" if c.exact else " (other size)"
         text = f"{c.label}{other} — {c.cheapest().price:,.2f} {shops}"

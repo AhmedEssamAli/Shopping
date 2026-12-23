@@ -28,13 +28,15 @@ def _line_out(r: ItemResult) -> dict:
             "offers": {p: [[getattr(o, f) for f in OFFER] + [o.fetched_at.isoformat()] for o in offers]
                        for p, offers in r.candidates.items()},
             "recall": c and {"pins": c.pins, "canonical": c.canonical, "rejected": sorted(map(list, c.rejected)),
-                             "avoid": sorted(c.avoid), "rule": c.rule, "own_rule": c.own_rule, "brand": c.brand}}
+                             "avoid": sorted(c.avoid), "rule": c.rule, "own_rule": c.own_rule, "brand": c.brand,
+                             "at": c.at, "prices": c.prices, "second": c.second, "second_line": c.second_line, "second_name": c.second_name}}
 
 
 def _line_in(d: dict) -> ItemResult:
     c = d["recall"]
     recall = c and Recall(c["pins"], c["canonical"], {tuple(x) for x in c["rejected"]}, frozenset(c["avoid"]),
-                         c.get("rule", "ask"), c.get("own_rule", False), c.get("brand", ""))
+                         c.get("rule", "ask"), c.get("own_rule", False), c.get("brand", ""), c.get("at", ""), c.get("prices", {}), c.get("second", {}),
+                         c.get("second_line", ""), c.get("second_name", ""))
     offers = {p: [Offer(**dict(zip(OFFER, row)), fetched_at=datetime.fromisoformat(row[-1])) for row in rows]
               for p, rows in d["offers"].items()}
     return ItemResult(ItemRequest(d["query"], d["qty"]), candidates=offers, recall=recall or None)

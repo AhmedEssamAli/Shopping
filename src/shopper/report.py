@@ -1,6 +1,7 @@
 """Render a CompareResult as chat text (Telegram/CLI) or as an HTML comparison table."""
 from __future__ import annotations
 
+import json
 import re
 from html import escape
 
@@ -466,11 +467,59 @@ def _filters_html(result: CompareResult, settings: Settings, base: str | None, q
             f"<button class=quiet name=reset value=1>Show all shops and brands</button></div></form></details>")
 
 
-def _cards_html(result: CompareResult, settings: Settings, i: int, base: str | None, q: str) -> str:
-    """One card per product: its photo, name, size and pack, and the shops that sell that same product."""
+FIELDS = {"size": "size", "pack": "pack type", "type": "type"}
+NARROW = (("brand", "Brand"), ("type", "Type"), ("pack", "Pack"), ("size", "Size"))
+
+
+def why_html(differ: dict[str, list[str]]) -> str:
+    """Why shopper asks: "It asks because the pack type differs: jar, pouch or sachet."."""
+    if not differ:
+        return ""
+    either = lambda v: ", ".join(v[:-1]) + " or " + v[-1] if len(v) > 1 else v[0]  # noqa: E731
+    parts = [f"the {FIELDS[k]} differs: <b>{escape(either(v[:5]))}</b>" for k, v in differ.items()]
+    return f"<p class=why>{icon('info')}<span>shopper asks because {', and '.join(parts)}.</span></p>"
+
+
+def narrow_html(cards: list) -> str:
+    """Buttons that shorten the cards: brand, type, pack and size, each with its lowest price. Only values that some cards
+    have and some do not."""
+    if len(cards) < 3:
+        return ""
+    out = []
+    for key, name in NARROW:
+        price: dict[str, float] = {}
+        count: dict[str, int] = {}
+        for c in cards:
+            for v in c.facets[key]:
+                price[v] = min(price.get(v, 1e9), c.cheapest().price)
+                count[v] = count.get(v, 0) + 1
+        some = sorted((v for v in count if count[v] < len(cards)), key=lambda v: (-count[v], price[v]))[:10]
+        if some:
+            chips = "".join(f"<button type=button class=opt data-f={key} data-v='{escape(v)}' aria-pressed=false>{escape(v)} "
+                            f"<small>from {price[v]:,.0f}</small></button>" for v in some)
+            out.append(f"<div class=optline role=group aria-label='{name}'><span>{name}</span><div>{chips}</div></div>")
+    return f"<div class=narrow>{''.join(out)}</div>" if out else ""
+
+
+def _lowest_unit(cards: list) -> object | None:
+    """The card with the lowest price per litre, kilo or piece, when at least two can be compared."""
+    units: dict[str, list] = {}
+    for c in cards:
+        o = c.cheapest()
+        if c.exact and o.unit_price:
+            units.setdefault(o.size.unit, []).append(c)
+    most = max(units.values(), key=len, default=[])
+    return min(most, key=lambda c: c.cheapest().unit_price) if len(most) > 1 else None
+
+
+def _cards_html(result: CompareResult, settings: Settings, i: int, base: str | None, q: str, second: list | None = None) -> str:
+    """One card per product: its photo, name, size and pack, and the shops that sell that same product. ``second``: the
+    products that can be your second choice, instead of the line's own."""
     r = result.items[i]
-    cards = []
-    for c in r.cards:
+    every = r.cards if second is None else second
+    lowest, cards = _lowest_unit(every), []
+    action, text = ("/pick", "This one") if second is None else ("/second", "Take this instead")
+    for c in every:
         best = c.cheapest()
         shops = c.per_platform()
         listings = "".join(f"<li><span class=named>{shop_mark(p, label(settings, p))}<a href='{escape(o.url)}' target='_blank' rel='noopener'>"
@@ -478,15 +527,38 @@ def _cards_html(result: CompareResult, settings: Settings, i: int, base: str | N
                            f"<span class=num>{o.price:,.2f}</span></li>"
                            for p, o in shops.items())
         tag = "" if c.exact else "<span class='flag close'>other size or wording</span>"
+        cheap = f"<span class=lowest>lowest per {_per(best.size.unit)}</span>" if c is lowest else ""
         pic = next((o for o in c.offers if getattr(o, "image", "")), None)
-        cards.append(f"<div class=choice>{_img(pic) if pic else _nophoto(r.request.query)}<h3>{_link(best)}</h3>"
+        has = escape(json.dumps({k: sorted(v) for k, v in c.facets.items()}, ensure_ascii=False))
+        cards.append(f"<div class=choice data-has='{has}' data-price={best.price}>{_img(pic) if pic else _nophoto(r.request.query)}<h3>{_link(best)}</h3>"
                      f"<p class='muted small'>{escape(c.detail)}</p>{tag}"
-                     f"<div>{_tag(best.price)} <span class='muted small'>{_unit(best)}</span></div>"
+                     f"<div>{_tag(best.price)} <span class='muted small'>{_unit(best)}</span> {cheap}</div>"
                      f"<p class='small muted' style='margin:4px 0 0'>Sold at {len(shops)} shop{'s' if len(shops) != 1 else ''}</p>"
-                     f"<ul class=sold>{listings}</ul><div class=push>{_button(base and base + '/pick', q, 'This one', {'item': i, 'card': c.key}, 'pick', 'check')}</div></div>")
-    fine = _button(base and base + "/rule", q, "Any of these is fine", {"item": i, "line": r.request.query, "rule": "any"}, "quiet small", "layers")
-    fine = f"<div class=anyfit>{fine}<span class='muted small'>shopper takes the cheapest and does not ask again.</span></div>" if fine and r.needs_pick else ""
-    return f"{fine}<div class=choices>{''.join(cards)}</div>"
+                     f"<ul class=sold>{listings}</ul><div class=push>{_button(base and base + action, q, text, {'item': i, 'card': c.key, 'line': r.request.query}, 'pick', 'check')}</div></div>")
+    fine = ""
+    if base and second is None:
+        fields = "".join(f"<input type=hidden name={k} value='{escape(str(v))}'>" for k, v in
+                         {"item": i, "line": r.request.query, "brand": "", "type": "", "pack": "", "size": ""}.items())
+        fine = (f"<div class=anyfit{'' if r.needs_pick else ' hidden data-narrowed'}><form method=post action='{escape(base)}/group{q}' class=inline>{fields}"
+                f"<button class='quiet small'>{icon('layers')}<span>{'Any of these is fine' if r.needs_pick else ''}</span></button></form>"
+                f"<span class='muted small'>shopper takes the cheapest and does not ask again.</span></div>")
+    return (f"<div class=asks>{narrow_html(every) if base else ''}{fine}<div class=choices>{''.join(cards)}</div>"
+            f"<p class='muted small count' role=status></p></div>")
+
+
+# Narrowing: the cards that fit stay, buttons that would leave nothing go, and "Any of these" carries the description.
+NARROW_SCRIPT = """<script>document.querySelectorAll('.asks').forEach(A=>{const C=[...A.querySelectorAll('.choice')],B=[...A.querySelectorAll('.opt')],W={};
+const any=A.querySelector('.anyfit'),say=A.querySelector('.count'),H=C.map(c=>JSON.parse(c.dataset.has)),plain=any&&any.querySelector('button span').textContent;
+const fit=(h,w)=>Object.entries(w).every(([k,v])=>h[k].includes(v));
+const draw=()=>{const on=Object.keys(W).length,n=H.filter((h,i)=>{const y=fit(h,W);C[i].hidden=!y;return y}).length;
+B.forEach(b=>{const k=b.dataset.f,v=b.dataset.v,me=W[k]===v;b.setAttribute('aria-pressed',me);const left=C.filter((c,i)=>fit(H[i],{...W,[k]:v})).map(c=>+c.dataset.price);
+b.hidden=!me&&!left.length;if(left.length)b.querySelector('small').textContent='from '+Math.round(Math.min(...left)).toLocaleString('en')});
+A.querySelectorAll('.optline').forEach(l=>l.hidden=![...l.querySelectorAll('.opt')].some(b=>!b.hidden));
+say.textContent=on?n+(n===1?' product fits.':' products fit.'):'';
+if(any){for(const k of ['brand','type','pack','size'])any.querySelector(`[name=${k}]`).value=W[k]||'';
+any.querySelector('button span').textContent=on?'Any '+['brand','type','pack','size'].map(k=>W[k]).filter(Boolean).join(' ')+' is fine':plain;
+if('narrowed' in any.dataset)any.hidden=!on}};
+B.forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.f;if(W[k]===b.dataset.v)delete W[k];else W[k]=b.dataset.v;draw();A.querySelector('.choices').scrollLeft=0}))})</script>"""
 
 
 def _nophoto(query: str) -> str:
@@ -546,7 +618,8 @@ def _line_html(result: CompareResult, settings: Settings, i: int, base: str | No
     state = ""
     plan = result.best.assignments.get(i) if result.best else None
     if r.pinned:
-        state = "<span class='state muted'>your product</span>" + _button(base and base + "/forget", q, "change", {"item": i, "line": r.request.query})
+        mine = f"any {escape(_group_name(r))}" if r.recall.group else "your product"
+        state = f"<span class='state muted'>{mine}</span>" + _button(base and base + "/forget", q, "change", {"item": i, "line": r.request.query})
     elif r.needs_pick:
         state = f"<a class='state pick' href='#pick-{i}'>choose your product</a>"
     elif plan and base and not r.settled and not plan.replaced:  # a rule already answers this
@@ -561,16 +634,45 @@ def _line_html(result: CompareResult, settings: Settings, i: int, base: str | No
     if r.cards and not r.pinned:
         cards = _cards_html(result, settings, i, base, q)
         n = len(r.cards)
+        asked = [k for k, x in enumerate(result.items) if x.needs_pick]
+        turn = f"question {asked.index(i) + 1} of {len(asked)}, " if r.needs_pick and len(asked) > 1 else ""
         choose = (f"<details class='choose pick' id=pick-{i} open><summary>Which one do you mean? "
-                  f"<span class='muted small'>{n} product{'s' if n != 1 else ''}</span></summary>{cards}</details>"
+                  f"<span class='muted small'>{turn}{n} product{'s' if n != 1 else ''}</span></summary>{why_html(r.differ)}{cards}</details>"
                   if r.needs_pick else f"<details class=choose id=pick-{i}><summary>Wrong product? Choose "
                   f"<span class='muted small'>{n} product{'s' if n != 1 else ''}</span></summary>{cards}</details>")
     key = {"item": i, "line": r.request.query}
+    doubt = r.recall.doubt(next((m.offer for _, m in found if m.pinned), None)) if r.pinned and base else ""
+    if doubt:
+        doubt = (f"<p class='notice small doubt'>{icon('clock')}<span>{escape(doubt)} Is it still right? "
+                 f"{_button(base + '/keep', q, 'Keep it', key)} {_button(base + '/forget', q, 'Choose again', key)}</span></p>")
+    if r.pinned and base:
+        choose = _second_html(result, settings, i, base, q)
     qty = stepper(base and base + "/qty", q, r.request.qty, key, r.request.query)
     drop = _button(base and base + "/remove", q, "Remove line", key, "link", "trash-2") if len(result.items) > 1 else ""
     rule = rule_html(base and base + "/rule", q, r.rule, bool(r.recall and r.recall.own_rule), default, key, rules_for(r.request, r.recall))
     return (f"<section class=line id=line-{i}><header>{item_mark(r.request.query)}<h3>{escape(r.request.query)}</h3>{state}{qty}{drop}</header>"
-            f"<div class=under>{adjust_html(r, i, base, q, not labels)}{rule}</div>{body}{miss}{choose}</section>")
+            f"<div class=under>{adjust_html(r, i, base, q, not labels)}{rule}</div>{doubt}{body}{miss}{choose}</section>")
+
+
+def _group_name(r) -> str:
+    """"Juhayna full cream 1L": what you narrowed to, without the words the line already has."""
+    have = r.request.query.lower()
+    return " ".join(w for w in (r.recall.canonical or "").split() if w.lower() not in have.split() and w.lower() not in have.replace(" ", "")) or r.request.query
+
+
+def _second_html(result: CompareResult, settings: Settings, i: int, base: str, q: str) -> str:
+    """The product to take where yours is missing: the one you named, or the cards to name one."""
+    r, key = result.items[i], {"item": i, "line": result.items[i].request.query}
+    if r.recall.second:
+        return (f"<p class='second small'>{icon('arrow-right-left')}<span>If it is missing: <b>{escape(r.recall.second_name)}</b> "
+                f"{_button(base + '/nosecond', q, 'remove', key)}</span></p>")
+    cards = r.others(result.excluded)
+    if not cards:
+        return ""
+    n = len(cards)
+    return (f"<details class=choose id=second-{i}><summary>Add a second choice <span class='muted small'>{n} product{'s' if n != 1 else ''}</span></summary>"
+            f"<p class='muted small'>shopper takes it only where your own product is missing, and marks it as a replacement.</p>"
+            f"{_cards_html(result, settings, i, base, q, cards)}</details>")
 
 
 def branch_note(a) -> str:
@@ -631,7 +733,7 @@ def to_html(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
     plan = (_plan_html(result, result.best, settings, adapters, base, q, orders, usual) if result.best
             else f"<h2>No plan yet</h2><p class=muted>{escape(_no_plan(result))}</p>")
     notice = (f"<p class=notice>{icon('circle-help')}<span><b>Not final.</b> Several products fit {len(pending)} line{'s' if len(pending) != 1 else ''}. "
-              "Choose yours below; shopper remembers it for next time.</span></p>") if pending else ""
+              f"Choose yours below; <a href='/memory{q}'>shopper remembers it</a> for next time.</span></p>") if pending else ""
     tips = [(r, tip_line(settings, r)) for r in result.items if r.tip]
     tips_html = (f"<h2>{icon('package')}Better-value packs</h2><div class=panel><ul>" + "".join(
         f"<li>{escape(r.request.query)}: <a href='{escape(r.tip.offer.url)}' target='_blank' rel='noopener'>{escape(line)}</a></li>"
@@ -664,7 +766,7 @@ def to_html(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
     body = (f"{_orders_html(result, settings, options, base, q)}{_filters_html(result, settings, base, q)}<div class='panel plan'>{plan}</div>{undo_html}{refresh}{notice}"
             f"{_one_shop_html(result, settings, base, q)}{tips_html}"
             f"<h2>{icon('tag')}{'Choose your products and compare' if pending else 'Every price, item by item'}</h2>{lines}{notes_html}{bar}")
-    script = (ROW_SCRIPT + "<script>document.querySelectorAll('button.copy').forEach(b=>b.addEventListener('click',async()=>{"
+    script = (ROW_SCRIPT + NARROW_SCRIPT + "<script>document.querySelectorAll('button.copy').forEach(b=>b.addEventListener('click',async()=>{"
               "try{await navigator.clipboard.writeText(b.dataset.text);b.textContent='Copied. Opening the shop…'}"
               "catch(e){prompt('Copy this list',b.dataset.text)}if(b.dataset.url)window.open(b.dataset.url,'_blank','noopener')}))</script>")
     return page("Basket comparison", body + script, header)

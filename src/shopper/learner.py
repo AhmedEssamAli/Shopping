@@ -64,9 +64,19 @@ class Learner:
     def __init__(self, db: sqlite3.Connection, name: str = "match"):
         self.db, self.name = db, name
         self.db.executescript(SCHEMA)
-        row = self.db.execute("SELECT weights, answers FROM model WHERE name=?", (name,)).fetchone()
+        self.reload()
+
+    def reload(self, replay: list[tuple[str, int]] = ()) -> None:
+        """Read the model again after it was cleared or brought back. ``replay``: answers given in between, as
+        (features, label), learned again on top of it."""
+        row = self.db.execute("SELECT weights, answers FROM model WHERE name=?", (self.name,)).fetchone()
         self.w = {**PRIOR, **(json.loads(row[0]) if row else {})}
         self.answers = row[1] if row else 0
+        for text, label in replay:
+            self._step(json.loads(text), bool(label))
+        if replay:
+            self._store()
+            self.db.commit()
 
     @property
     def active(self) -> bool:
@@ -79,15 +89,21 @@ class Learner:
     def learn(self, request: ItemRequest, offer: Offer, right: bool, cheapest: float | None = None,
               avoid: frozenset[str] = frozenset()) -> None:
         x = features(request, offer, cheapest, avoid)
+        self._step(x, right)
+        self.db.execute("INSERT INTO examples VALUES (?,?,?,?,?,?)", (now_utc().isoformat(), request.query, offer.platform,
+                                                                       offer.name, json.dumps(x), int(right)))
+        self._store()
+        self.db.commit()
+
+    def _step(self, x: dict[str, float], right: bool) -> None:
         err = (1.0 if right else 0.0) - self.probability(x)
         for k, v in x.items():
             self.w[k] = self.w.get(k, 0.0) + LEARNING_RATE * (err * v - L2 * (self.w.get(k, 0.0) - PRIOR.get(k, 0.0)))
         self.answers += 1
-        self.db.execute("INSERT INTO examples VALUES (?,?,?,?,?,?)", (now_utc().isoformat(), request.query, offer.platform,
-                                                                       offer.name, json.dumps(x), int(right)))
+
+    def _store(self) -> None:
         self.db.execute("INSERT INTO model VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET weights=excluded.weights, "
                         "answers=excluded.answers", (self.name, json.dumps(self.w), self.answers))
-        self.db.commit()
 
     def keep(self, request: ItemRequest, offers: list[Offer], avoid: frozenset[str] = frozenset()):
         """A filter for best_match: once trained, drop offers the model thinks are wrong."""

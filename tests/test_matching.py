@@ -97,3 +97,14 @@ def test_value_tip_is_another_size_not_another_shop():
     req = ItemRequest("Juhayna milk 1L")
     a, b = Offer("a", "Juhayna milk 1L", 55, "u"), Offer("b", "Juhayna milk 1 Liter", 45, "u")
     assert value_tip(req, score(req, a), [a, b]) is None
+
+
+def test_full_cream_is_the_ordinary_kind_of_milk():
+    """A bare "milk 1L" once hid full cream milk and took skimmed as the closest."""
+    o = lambda name: Offer("a", name, 50.0, "https://x")  # noqa: E731
+    line = ItemRequest("milk 1L")
+    assert best_match(line, [o("Juhayna Skimmed Milk 1L"), o("Juhayna Full Cream Milk 1L")]).offer.name == "Juhayna Full Cream Milk 1L"
+    assert score(line, o("Almarai Milk Full Fat 1L")).exact and score(ItemRequest("full fat milk 1L"), o("Juhayna Full Cream Milk 1L")).exact
+    for other in ("Skimmed Milk 1L", "Half Cream Milk 1L", "Low Fat Milk 1L", "Chocolate Full Cream Milk 1L"):
+        assert not score(line, o(other)).exact
+    assert not score(ItemRequest("cream 1L"), o("Juhayna Full Cream Milk 1L")).exact

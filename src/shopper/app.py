@@ -15,7 +15,7 @@ from .adapters.appshop import PriceBook
 from .browser import BrowserSession
 from .learner import Learner
 from . import notify, saved
-from .memory import Memory, offer_id, offer_key
+from .memory import Memory, fits, offer_id, offer_key
 from .config import Settings, load_settings
 from .models import ItemRequest, PlatformFees
 from .parsing import parse_list
@@ -303,6 +303,7 @@ class App:
         self.store.record_offers(all_offers(result))
         rid = self.store.save_result("")
         self.store.log("compare", rid, f"{len(requests)}:{len(result.best.platforms) if result.best else 0}")
+        self.store.log("asked", rid, f"{sum(r.needs_pick for r in result.items)}:{len(requests)}")
         self.results[rid] = result
         self._render(rid)
         self.store.prune_snapshots(saved.SNAPSHOT_DAYS)  # older pages stay as history, without buttons
@@ -515,7 +516,7 @@ class App:
 
     def feedback(self, rid: str, action: str, item: int, card: str | None = None, platform: str | None = None,
                  offer: str | None = None, line: str | None = None) -> str:
-        """Apply a pick / reject / forget, then re-match the offers already fetched (no new
+        """Apply a pick / second choice / reject / keep / forget, then re-match the offers already fetched (no new
         search) and re-render the page.
 
         Buttons name a card key or an offer key, never a position, so a double tap or a
@@ -542,10 +543,19 @@ class App:
         if action == "pick" and chosen and not r.pinned:  # a second tap on "This one" is a no-op
             for o in chosen.per_platform().values():
                 self.learner.learn(r.request, o, True, cheapest, avoid)
-            for other in r.cards:  # exact products you passed over are examples of "not this one"
+            for other in r.shown:  # exact products you passed over are examples of "not this one"
                 if other is not chosen and other.exact:
                     self.learner.learn(r.request, other.cheapest(), False, cheapest, avoid)
-            self.memory.pick(r.request, chosen, r.cards)
+            self.memory.pick(r.request, chosen, r.shown)
+        elif action == "second" and r.pinned:
+            chosen = next((c for c in r.others(result.excluded) if c.key == card), None)
+            if not chosen:
+                return "stale"
+            self.memory.pick_second(r.request, chosen)
+        elif action == "nosecond" and r.recall and r.recall.second:
+            self.memory.drop_second(r.request)
+        elif action == "keep" and r.pinned:
+            self.memory.keep(r.request, [x.offer for x in r.matches.values() if x and x.pinned])
         elif action == "reject" and m and not m.pinned and offer_key(m.offer) == offer:
             self.learner.learn(r.request, m.offer, False, cheapest, avoid)
             self.memory.reject(r.request, m.offer)
@@ -555,6 +565,38 @@ class App:
             return "stale"
         self._replan(rid, memory=True)
         return "ok"
+
+    def pick_group(self, rid: str, item: int, line: str, wanted: dict[str, str]) -> str:
+        """"Any of these is fine": the cheapest product that has everything in ``wanted`` (brand, type, pack, size), now and
+        next time. With nothing in it, every product that fits the line is fine. Returns "ok", "stale" or "gone"."""
+        wanted = {k: v for k, v in wanted.items() if v}
+        if not wanted:
+            return self.set_rule(rid, item, line, "any")
+        result = self.results.get(rid)
+        if result is None:
+            return "gone"
+        if not 0 <= item < len(result.items) or result.items[item].request.query != line:
+            return "stale"
+        r = result.items[item]
+        cards = [c for c in r.cards if fits(c, wanted)]
+        if r.pinned or not cards:
+            return "stale"
+        avoid = r.recall.avoid if r.recall else frozenset()
+        if not self.memory.pick_group(r.request, wanted, cards, r.shown):
+            return "stale"
+        self.learner.learn(r.request, min((c.cheapest() for c in cards), key=lambda o: o.price), True, None, avoid)
+        self.store.log("group", rid, line)
+        self._replan(rid, memory=True)
+        return "ok"
+
+    def forget_all(self, learned: bool = False) -> int:
+        """Clear every answer to "Which one do you mean?"; ``learned``: also the avoided words and the model. A copy of the
+        database is made first: when that fails, nothing is cleared. Open comparisons keep their plan. Returns how many
+        rows went."""
+        self.store.copy_now(self.settings.backups, "before-clear")
+        n = self.memory.forget_all(self.learner if learned else None)
+        self.store.log("forgot", "", f"{'learned' if learned else 'choices'}:{n}")
+        return n
 
     # Replacement rules: what shopper may take when a shop does not have your product.
     def set_rule(self, rid: str, item: int, line: str, rule: str) -> str:

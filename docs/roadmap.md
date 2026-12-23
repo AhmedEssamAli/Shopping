@@ -43,6 +43,9 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 | New look: icons, light and dark colours, one yellow label for the winning price | The answer is the first thing you see |
 | No start with Windows; a switch in Settings | The PC starts clean |
 | Item tree from 59,221 real listings; one line or separate boxes, with a switch | Choices that exist; `30 eggs` is enough |
+| "What shopper remembers": forget one answer or all of them, with a copy first and an undo | You can start again without losing prices, orders or lists |
+| Narrowing buttons, group answers, second choice, old choices checked | In a simulation on 40 typical lines, 7 questions instead of 11 |
+| Full cream counts as the ordinary milk | "milk 1L" no longer buys skimmed |
 | Tests on Linux and Windows at every push, darker green | Updates break less; text is easier to read |
 
 ## Open problems

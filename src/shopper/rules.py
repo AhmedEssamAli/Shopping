@@ -22,6 +22,7 @@ RULES = {  # key: (name, what it does)
     "any": ("Any brand", "The cheapest one of the same type and size"),
     "size": ("Nearest size", "The same product in the size closest to yours"),
 }
+SECOND = "your second choice"  # Match.replaced for the product you named to stand in for yours
 REPLACED = {"brand": "another type or pack", "any": "another brand", "size": "another size"}
 # Grades of one product, which "same brand" may swap. A flavour is not one: chocolate milk never replaces milk.
 GRADES = frozenset({"lactose", "free", "light", "zero", "diet", "organic", "low", "cream", "skimmed", "semi", "half", "full",
@@ -81,7 +82,7 @@ def replacement(request: ItemRequest, offers: list[Offer], recall) -> Match | No
         want, plain = target.size, ItemRequest(_no_size(target.query), request.qty)
         near = [(abs(math.log(o.size.total / want.total)), o) for o in offers
                 if want and o.size and o.size.total and o.size.unit == want.unit and score(plain, o, recall.avoid).exact
-                and (not recall.pins or same_brand(brand_of(o.name), recall.brand))]
+                and (not recall.brand or same_brand(brand_of(o.name), recall.brand))]
         near = [(d, o) for d, o in near if d <= math.log(SIZE_SPAN) + 1e-9]
         best = min(near, key=lambda x: (round(x[0], 2), x[1].price))[1] if near else None
     else:
@@ -94,6 +95,26 @@ def replacement(request: ItemRequest, offers: list[Offer], recall) -> Match | No
         closest = (lambda o: -round(score(target, o, recall.avoid).score, -1)) if recall.rule == "brand" else (lambda o: 0)
         best = min(fit, key=lambda o: (closest(o), o.price), default=None)
     return Match(request, best, 0.0, False, replaced=REPLACED[recall.rule]) if best else None
+
+
+def second_choice(request: ItemRequest, offers: list[Offer], recall) -> Match | None:
+    """The product you named for when yours is missing, on one shop: that listing, or the same product by name."""
+    if not recall.second:
+        return None
+    offers = [o for o in offers if o.in_stock]
+    from .memory import offer_id
+    line = ItemRequest(recall.second_line, request.qty)
+    fit = [o for o in offers if recall.second.get(o.platform) == offer_id(o)] or [o for o in offers if score(line, o, recall.avoid).exact]
+    best = min(fit, key=lambda o: o.price, default=None)
+    return Match(request, best, 0.0, False, replaced=SECOND) if best else None
+
+
+def prefer_second(matches: dict[str, Match | None]) -> None:
+    """Where a shop has your second choice, a close match at another shop must not win because it is cheaper."""
+    if any(m and m.replaced == SECOND for m in matches.values()):
+        for p, m in matches.items():
+            if m and not m.exact and m.replaced != SECOND:
+                matches[p] = None
 
 
 def _no_size(text: str) -> str:

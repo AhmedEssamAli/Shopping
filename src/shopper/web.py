@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 import asyncio
 
-from . import panel, pwa
+from . import memorypage, panel, pwa
 from .app import App
 from .models import ItemRequest, now_utc
 from .parsing import parse_local
@@ -286,7 +286,7 @@ def create_app(core: App) -> FastAPI:
         tab = lambda name, body: f"<section class=tab id=tab-{name}>{body}</section>"  # noqa: E731
         body = (TAB_FIRST + tab("shop", form) + tab("lists", saved) + tab("orders", panel.savings_html(core) + past)
                 + tab("prices", panel.watches_html(core, q(t)))
-                + tab("settings", panel.app_html(core, q(t)) + rules_panel(t) + panel.shops_html(core, q(t)) + await areas_html(t)
+                + tab("settings", panel.app_html(core, q(t)) + memorypage.summary_row(core, q(t)) + rules_panel(t) + panel.shops_html(core, q(t)) + await areas_html(t)
                       + app_prices_html(t) + shops_html())
                 + ROW_SCRIPT + FORM_SCRIPT + DRAFT_SCRIPT + TAB_SCRIPT.replace("__Q__", q(t)))
         return pwa.add_head(page("shopper", body, header), t, unseen=core.store.unseen())
@@ -628,17 +628,34 @@ def create_app(core: App) -> FastAPI:
                            exact_only=result.exact_only)
 
     panel.register(api, core, check, q)
+    memorypage.register(api, core, check, q)
+
+    def next_question(rid: str, item: int) -> str:
+        """After an answer: the next open question, else the plan. So you answer all of them in one go."""
+        items = core.results[rid].items
+        i = next((k for k in [*range(item + 1, len(items)), *range(min(item + 1, len(items)))] if items[k].needs_pick), None)
+        return f"#pick-{i}" if i is not None else "#plan"
+
+    @api.post("/r/{rid}/group")
+    async def group(rid: str, item: int = Form(...), line: str = Form(...), brand: str = Form(""), type: str = Form(""),
+                    pack: str = Form(""), size: str = Form(""), t: str | None = Query(None)):
+        """"Any of these is fine", for all the products or for the ones left after narrowing."""
+        check(t)
+        done = core.pick_group(rid, item, line, {"brand": brand, "type": type, "pack": pack, "size": size})
+        gone(done)
+        return RedirectResponse(f"/r/{rid}{q(t)}{next_question(rid, item) if done == 'ok' else ''}", status_code=303)
 
     @api.post("/r/{rid}/{action}")
     async def feedback(rid: str, action: str, item: int = Form(...), card: str | None = Form(None),
                        platform: str | None = Form(None), offer: str | None = Form(None), line: str | None = Form(None),
                        t: str | None = Query(None)):
         check(t)
-        if action not in ("pick", "reject", "forget", "confirm", "deny"):
+        if action not in ("pick", "second", "nosecond", "keep", "reject", "forget", "confirm", "deny"):
             raise HTTPException(status_code=404)
-        if core.feedback(rid, action, item, card, platform, offer, line) == "gone":
-            gone("gone")
-        return RedirectResponse(f"/r/{rid}{q(t)}", status_code=303)
+        done = core.feedback(rid, action, item, card, platform, offer, line)
+        gone(done)
+        where = "" if done != "ok" else next_question(rid, item) if action == "pick" else f"#line-{item}"
+        return RedirectResponse(f"/r/{rid}{q(t)}{where}", status_code=303)
 
     @api.get("/manifest.webmanifest")
     async def manifest(t: str | None = Query(None)):

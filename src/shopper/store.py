@@ -230,6 +230,18 @@ class Store:
             old.unlink()
         return out
 
+    def copy_now(self, folder: Path, name: str, keep: int = 5) -> Path:
+        """A copy beside the daily ones, made before something is cleared: "before-clear-20261223-181500.sqlite3"."""
+        folder.mkdir(parents=True, exist_ok=True)
+        out = folder / f"{name}-{datetime.now():%Y%m%d-%H%M%S}.sqlite3"
+        part = out.with_suffix(".part")
+        part.unlink(missing_ok=True)
+        copy_database(self.db, part)
+        part.replace(out)
+        for old in sorted(folder.glob(f"{name}-????????-??????.sqlite3"), reverse=True)[keep:]:
+            old.unlink()
+        return out
+
     def intact(self) -> bool:
         return self.db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
 

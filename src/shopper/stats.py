@@ -44,6 +44,12 @@ def spending(orders: list[dict]) -> dict:
             "gap_pct": round(100 * (paid - planned) / planned, 1) if planned else None}
 
 
+def questions(events: list[tuple[str, str, str, str]], since: str = "", until: str = "9") -> float | None:
+    """How often a comparison asked "Which one do you mean?", on average. None before the first one."""
+    n = [int(detail.split(":")[0]) for at, kind, _, detail in events if kind == "asked" and since <= at < until]
+    return round(sum(n) / len(n), 1) if n else None
+
+
 def measures(events: list[tuple[str, str, str, str]], days: int = 30) -> dict:
     since = (now_utc() - timedelta(days=days)).isoformat()
     ev = [(datetime.fromisoformat(at), kind, rid, detail) for at, kind, rid, detail in events if at >= since]
@@ -55,6 +61,7 @@ def measures(events: list[tuple[str, str, str, str]], days: int = 30) -> dict:
             if nxt and (nxt - at).total_seconds() < 3600:
                 review_secs.append((nxt - at).total_seconds())
     qty = sum(1 for _, kind, _, _ in ev if kind == "qty")
+    asked, asked_before = questions(events, since), questions(events, "", since)
     done: dict[str, set[str]] = {}
     for _, kind, rid, shop in ev:
         if kind == "order_done":
@@ -72,5 +79,6 @@ def measures(events: list[tuple[str, str, str, str]], days: int = 30) -> dict:
     return {"days": days, "comparisons": len(compares),
             "review_to_compare_s": round(median(review_secs)) if review_secs else None,
             "qty_changes": qty, "qty_changes_per_comparison": round(qty / len(compares), 1) if compares else None,
+            "questions_per_comparison": asked, "questions_per_comparison_before": asked_before,
             "split_plans": len(split), "split_plans_all_done": complete,
             "all_done_pct": round(100 * complete / len(split)) if split else None}
