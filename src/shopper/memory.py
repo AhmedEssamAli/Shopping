@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 
 from .matching import ACCEPT_SCORE, VARIANT_WORDS, _fold, score, tokens
 from .models import ItemRequest, Offer, now_utc
+from .units import parse_size
 
 # Words that name a pack type. Two offers that differ only here are different products to
 # you (a jar is not a pouch), so they become separate cards, but neither word blocks a match.
@@ -38,6 +39,7 @@ AVOID_AFTER = 2  # rejections of a word, with no pick, before it blocks exact ma
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS picks (key TEXT, platform TEXT, offer_id TEXT, name TEXT, canonical TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS rejects (key TEXT, platform TEXT, offer_id TEXT, name TEXT, at TEXT);
+CREATE TABLE IF NOT EXISTS rules (key TEXT PRIMARY KEY, rule TEXT);
 CREATE TABLE IF NOT EXISTS word_feedback (word TEXT PRIMARY KEY, picked INTEGER DEFAULT 0, rejected INTEGER DEFAULT 0);
 """
 
@@ -180,6 +182,9 @@ class Recall:
     canonical: str | None  # the line plus the chosen pack/variant words
     rejected: set[tuple[str, str]]
     avoid: frozenset[str]
+    rule: str = "ask"  # what may replace this product (see rules.py)
+    own_rule: bool = False  # the rule was set for this item, not for every item
+    brand: str = ""  # of the product you chose
 
 
 class Memory:
@@ -193,9 +198,37 @@ class Memory:
 
     def recall(self, request: ItemRequest) -> Recall:
         key = request_key(request)
-        rows = self.db.execute("SELECT platform, offer_id, canonical FROM picks WHERE key=? ORDER BY at", (key,)).fetchall()
+        rows = self.db.execute("SELECT platform, offer_id, canonical, name FROM picks WHERE key=? ORDER BY at", (key,)).fetchall()
         rejected = {(p, i) for p, i in self.db.execute("SELECT platform, offer_id FROM rejects WHERE key=?", (key,))}
-        return Recall({p: i for p, i, _ in rows}, rows[-1][2] if rows else None, rejected, self.avoid_words())
+        canonical, name = rows[-1][2:] if rows else (None, "")
+        size = parse_size(name) if canonical and not parse_size(canonical) else None
+        if size:  # a line without a size, chosen before the size was kept: your 1L must not become 200 ml elsewhere
+            canonical += f" {size.label()}"
+        own = self.rule_of(request)
+        return Recall({p: i for p, i, _, _ in rows}, canonical, rejected, self.avoid_words(),
+                      own or self.default_rule(), bool(own), brand_of(name) if name else "")
+
+    # Replacement rules: one per item, and one for every item without its own (key "").
+    def rule_of(self, request: ItemRequest) -> str:
+        row = self.db.execute("SELECT rule FROM rules WHERE key=?", (request_key(request),)).fetchone()
+        return row[0] if row else ""
+
+    def default_rule(self) -> str:
+        row = self.db.execute("SELECT rule FROM rules WHERE key=''").fetchone()
+        return row[0] if row else "ask"
+
+    def set_rule(self, request: ItemRequest | None, rule: str) -> bool:
+        """``request`` None: the rule for every item. ``rule`` "": this item follows that rule again."""
+        from .rules import RULES
+        key = request_key(request) if request else ""
+        if rule not in RULES and not (rule == "" and request):
+            return False
+        if rule:
+            self.db.execute("INSERT OR REPLACE INTO rules VALUES (?,?)", (key, rule))
+        else:
+            self.db.execute("DELETE FROM rules WHERE key=?", (key,))
+        self.db.commit()
+        return True
 
     def avoid_words(self) -> frozenset[str]:
         rows = self.db.execute("SELECT word FROM word_feedback WHERE picked=0 AND rejected>=?", (AVOID_AFTER,))
@@ -204,7 +237,7 @@ class Memory:
     def pick(self, request: ItemRequest, chosen: ProductCard, shown: list[ProductCard]) -> None:
         """Remember the chosen card; the exact cards you passed over teach which words you avoid."""
         key, at = request_key(request), now_utc().isoformat()
-        canonical = " ".join([request.query, *sorted(chosen.words)])
+        canonical = " ".join([request.query, *sorted(chosen.words)] + ([chosen.size] if chosen.size and not request.size else []))
         self.db.execute("DELETE FROM picks WHERE key=?", (key,))
         self.db.executemany("INSERT INTO picks (key, platform, offer_id, name, canonical, at, query) VALUES (?,?,?,?,?,?,?)",
                             [(key, p, offer_id(o), o.name, canonical, at, request.query)

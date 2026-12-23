@@ -226,7 +226,7 @@ async def test_watch_from_the_app_alerts_in_the_app(tmp_path, monkeypatch):
     c = TestClient(create_app(app))
     assert c.post("/watch/add?t=k", data={"what": "rice 5kg", "target": "150"}).status_code == 200
     w = app.store.list_watches()[0]
-    assert (w.chat_id, w.last_price) == (0, 200.0) and "tells you at EGP 150.00" in c.get("/?t=k").text
+    assert (w.chat_id, w.last_price) == (0, 200.0) and "Tells you at EGP 150.00" in c.get("/?t=k").text
 
     class Telegram:
         async def send_message(self, *a, **kw):
@@ -330,7 +330,7 @@ def test_list_shared_from_another_app_opens_in_review(tmp_path):
 def test_program_buttons_only_work_under_the_launcher(tmp_path):
     app = core(tmp_path, SHOPS)
     c = TestClient(create_app(app))
-    assert c.post("/app/stop?t=k").status_code == 404 and "started by hand" in c.get("/?t=k").text
+    assert c.post("/app/stop?t=k").status_code == 404 and "Started by hand" in c.get("/?t=k").text
     c.post("/app/awake?t=k")
     assert app.store.pref("keep_awake") == "1" and "Let the PC sleep again" in c.get("/?t=k").text
 
@@ -372,9 +372,23 @@ async def test_tabs_and_one_tap_items_in_a_browser(live):  # noqa: F811
 if sys.platform == "win32":
     def test_windows_shortcuts_come_and_go(tmp_path, monkeypatch):
         monkeypatch.setenv("SHOPPER_HOME", str(tmp_path))
-        paths = desktop._powershell(desktop._FOLDERS + "$d.Values")
+        from shopper.store import Store
+        desk, programs, startup = desktop._powershell(desktop._FOLDERS + "$d.Desktop;$d.Programs;$d.Startup").splitlines()
+        # What older versions and an older guide left in the Startup folder, and a program that is not ours.
+        old = {desktop.SHORTCUT: "$env:windir\\notepad.exe", "shopping chrome test.lnk": str(desktop.REPO_ROOT / "scripts" / "windows" / "start-shopping-chrome.cmd"),
+               "not-ours-test.lnk": "$env:windir\\notepad.exe"}
+        for name, target in old.items():
+            desktop._powershell(f"$l=(New-Object -ComObject WScript.Shell).CreateShortcut('{os.path.join(startup, name)}');$l.TargetPath=\"{target}\";$l.Save()")
+        here = lambda folder, name=desktop.SHORTCUT: os.path.exists(os.path.join(folder, name))  # noqa: E731
+        assert all(here(startup, n) for n in old)
         desktop.install()
-        links = [os.path.join(p, desktop.SHORTCUT) for p in paths.splitlines()]
-        assert len(links) == 3 and all(map(os.path.exists, links)) and (tmp_path / "shopper.ico").stat().st_size > 100
+        assert here(desk) and here(programs) and (tmp_path / "shopper.ico").stat().st_size > 100
+        assert not here(startup) and not here(startup, "shopping chrome test.lnk") and here(startup, "not-ours-test.lnk")
+        os.remove(os.path.join(startup, "not-ours-test.lnk"))
+        assert Store(desktop.load_settings().db_path).pref("autostart") == "0"
+        assert desktop.set_autostart(tmp_path, True) and here(startup)
+        desktop.install()  # again: keeps your choice
+        assert here(startup)
+        links = [os.path.join(p, desktop.SHORTCUT) for p in (desk, programs, startup)]
         desktop.uninstall()
         assert not any(map(os.path.exists, links))

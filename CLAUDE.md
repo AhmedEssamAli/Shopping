@@ -30,11 +30,13 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 |---|---|
 | `entry.py`, `parsing.py` | a typed line to six fields: item, brand, type, size, pieces, how many |
 | `matching.py`, `memory.py`, `learner.py` | exact or close match; what you chose; what your answers taught |
+| `rules.py` | replacement rules per item; a replacement is never an exact match (`Match.replaced`) |
 | `optimizer.py` | cheapest plan for 1 to 4 orders, after fees and minimums |
 | `store.py`, `saved.py` | SQLite, backups; open comparisons kept 7 days across restarts |
 | `panel.py`, `phone.py`, `notify.py` | settings, fees, watches, savings; Tailscale link; encrypted push |
 | `desktop.py` | the launcher: hidden server, restart, update, Windows shortcuts |
-| `report.py` | all HTML and chat text of a result, and the CSS |
+| `report.py` | all HTML and chat text of a result |
+| `theme.py`, `icons.py` | colour tokens (light, dark), fonts, all CSS; Lucide icons, item tiles, shop marks |
 | `adapters/` | one reader per shop |
 
 ## Traps
@@ -46,7 +48,9 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 - New per-comparison state in `App` must also go into `App._save` and `App._load`, or a restart loses it.
 - Buttons carry the line's text or a key, never only a position: pages go stale.
 - Pages are server-rendered strings. Escape every value with `html.escape`; quote class attributes that hold more than one class.
-- Check pages at 390 px and 1200 px: no sideways scroll.
+- Check pages at 390 px and 1200 px, light and dark: no sideways scroll. Change a colour in `theme.py` only; `tests/test_design.py` checks contrast.
+- The yellow price label is for the price that won, and nothing else.
+- shopper must not start with Windows unless the owner turns it on in Settings (pref `autostart`).
 
 ## Writing
 

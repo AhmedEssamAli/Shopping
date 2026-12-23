@@ -39,13 +39,16 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 | "Lowest in 90 days", "Usually X" | You see when to stock up |
 | A shop that fails three times is reported | No silent gaps in the plan |
 | Share menu on Android | A WhatsApp list becomes a basket |
+| Replacement rules per item, and one for every item | Fewer questions at each comparison |
+| New look: icons, light and dark colours, one yellow label for the winning price | The answer is the first thing you see |
+| No start with Windows; a switch in Settings | The PC starts clean |
 | Tests on Linux and Windows at every push, darker green | Updates break less; text is easier to read |
 
 ## Open problems
 
 1. **Most fees are still unknown** until you type them. The plan favours those shops.
 2. **The repository is public.** It holds no address, token or cookie (searched), but it does show the delivery district.
-3. **The phone needs the PC awake.** A closed laptop is asleep.
+3. **The phone needs the PC awake, with shopper open.** After a restart of the PC, open shopper once, or turn on Settings > Start with Windows.
 4. **Price history grows without limit.** `shopper health` shows the size.
 
 ## Next, in order of value
@@ -53,13 +56,12 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 | # | Idea | Your benefit | Effort |
 |---|---|---|---|
 | 1 | **Restock list.** shopper learns how often you buy each item and sends a ready list each week | You stop writing lists. Needs a few weeks of orders marked Done | M |
-| 2 | **Replacement rules per item:** this brand only, any brand, any size, or skip | Fewer questions at each comparison | S |
-| 3 | **Read fees and the paid total from a checkout screenshot** | No typing; right fees for every shop | S |
-| 4 | **One-line item rows** that open to the six fields when tapped | Less scrolling on the phone | S |
-| 5 | **Search Instashop shops only where they can win** | Shorter searches, same plan | M |
-| 6 | **Which shops ever win?** A hint to switch off the ones that never do | Shorter searches | S |
-| 7 | **Cart push for noon Minutes and Amazon Now** | Fewer taps at the two fastest shops. Needs captures from the PC | M |
-| 8 | **Arabic interface** | Easier for the family. Assumption: someone wants it | M |
+| 2 | **Read fees and the paid total from a checkout screenshot** | No typing; right fees for every shop | S |
+| 3 | **One-line item rows** that open to the six fields when tapped | Less scrolling on the phone | S |
+| 4 | **Search Instashop shops only where they can win** | Shorter searches, same plan | M |
+| 5 | **Which shops ever win?** A hint to switch off the ones that never do | Shorter searches | S |
+| 6 | **Cart push for noon Minutes and Amazon Now** | Fewer taps at the two fastest shops. Needs captures from the PC | M |
+| 7 | **Arabic interface** | Easier for the family. Assumption: someone wants it | M |
 
 ### Not recommended
 

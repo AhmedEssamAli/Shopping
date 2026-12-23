@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -227,7 +228,6 @@ async def _cmd_instashop_shops(args) -> None:
 
 
 async def _cmd_browser_check(args) -> None:
-    import os
     import time
 
     from .browser import BrowserSession, cdp_info
@@ -309,9 +309,11 @@ async def backup_loop(app) -> None:
 
 async def home_pc_loop(app) -> None:
     """Find the phone address by itself, and keep the PC awake while it is plugged in, if you chose that."""
-    from . import phone
+    from . import desktop, phone
 
     s = app.settings
+    if desktop.WINDOWS and os.environ.get("SHOPPER_KEEPER"):
+        await asyncio.to_thread(desktop.autostart_once, app.store, s.home)
     while True:
         try:
             if s.web_base_url.startswith("http://127.0.0.1"):  # .env has no phone address: use Tailscale's

@@ -15,7 +15,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 
 from . import notify, phone, pwa
 from .app import ADDING, HOUSEHOLD, App, Job
-from .desktop import RESTART, UPDATE
+from .desktop import RESTART, UPDATE, set_autostart
+from .icons import icon, shop_mark
 from .report import label, page
 from .stats import spending
 
@@ -56,10 +57,11 @@ def fee_row(core: App, name: str, note: str = "", fold: bool = True) -> str:
     show = lambda x: "" if x in (None, "") else f"{x:g}"  # noqa: E731
     cells = "".join(_field(k, text, show(getattr(fees, attr)) if fees.verified and (k in ("delivery",) or getattr(fees, attr)) else "")
                     for k, text, attr in FEE_FIELDS)
+    name_text = escape(label(core.settings, name))
     state = (f"<span class='state muted'>{'free delivery' if not fees.delivery_fee else f'delivery {fees.delivery_fee:g}'}</span>"
              if fees.verified else "<span class='state pick'>not known</span>")
     tag, head = ("details", "summary") if fold else ("div", "div")
-    return (f"<{tag} class=feerow><{head}><b>{escape(label(core.settings, name))}</b> {state}{note}</{head}>"
+    return (f"<{tag} class=feerow><{head}>{shop_mark(name, label(core.settings, name)) if fold else ''}<span class=who><b>{name_text}</b> {state}{note}</span></{head}>"
             f"<input type=hidden name=shop value='{escape(name)}'><div class=feegrid>{cells}</div></{tag}>")
 
 
@@ -73,7 +75,7 @@ def ask_fees_html(core: App, rid: str, q: str) -> str:
     return (f"<details class='choose askfees'><summary>Enter these fees now</summary><form method=post action='/fees{q}'>"
             f"<p class='muted small'>Copy them from the shop's checkout. No delivery fee: type 0. shopper keeps them and plans "
             f"again at once.</p><input type=hidden name=rid value='{escape(rid)}'>{''.join(fee_row(core, p, fold=False) for p in unknown)}"
-            f"<div class=actions><button>Save and plan again</button></div></form></details>")
+            f"<div class=actions><button>{icon('check')}Save and plan again</button></div></form></details>")
 
 
 def shops_html(core: App, q: str) -> str:
@@ -96,12 +98,12 @@ def shops_html(core: App, q: str) -> str:
     tal = [n for n in on if n.startswith("talabat_")]
     fold = lambda title, rows, n: (f"<details class=choose><summary>{title} ({n})</summary>{rows}</details>") if n else ""  # noqa: E731
     talabat = "".join(f"<p><b>{escape(label(core.settings, n))}</b>{note(n)}</p>" for n in tal)
-    return (f"<h2 id=fees>Shops and fees</h2><form method=post action='/fees{q}' class=panel><p class='muted small' "
-            f"style='margin:0 0 8px'>Copy the numbers from one checkout per shop. The cheapest plan is only right when these are "
+    return (f"<h2 id=fees>{icon('truck')}Shops and fees</h2><form method=post action='/fees{q}' class=panel><p class=hint"
+            f">Copy the numbers from one checkout per shop. The cheapest plan is only right when these are "
             f"right. Leave the delivery fee empty when you do not know it; type 0 when it is free.</p>"
             f"{''.join(fee_row(core, n, note(n)) for n in typed)}"
             f"{fold('Instashop shops', ''.join(fee_row(core, n, note(n)) for n in insta), len(insta))}"
-            f"<div class=actions><button>Save fees</button></div></form>"
+            f"<div class=actions><button>{icon('check')}Save fees</button></div></form>"
             + (f"<div class=panel style='margin-top:12px'>{fold('talabat shops: fees come from talabat', talabat, len(tal))}</div>"
                if tal else ""))
 
@@ -109,10 +111,10 @@ def shops_html(core: App, q: str) -> str:
 def savings_html(core: App) -> str:
     s = spending(core.store.orders())
     if not s["months"]:
-        return ("<h2 id=orders>What you save</h2><div class=panel><p class='muted small' style='margin:0'>Nothing yet. Press "
-                "<b>Done: order placed</b> under an order, then type what you really paid. shopper adds it up here.</p></div>")
+        return (f"<h2 id=orders>{icon('piggy-bank')}What you save</h2><div class='panel empty'><span class=tile>{icon('receipt-text')}</span><p>Nothing yet. "
+                "Press <b>Done: order placed</b> under an order, then type what you really paid. shopper adds it up here.</p></div>")
     m = s["month"] or {"baskets": 0, "spent": 0.0, "saved": 0.0, "counted": 0}
-    tile = lambda big, small: f"<div class=stat><b>{big}</b><span>{small}</span></div>"  # noqa: E731
+    tile = lambda sign, big, small: f"<div class=stat><span class=tile>{icon(sign)}</span><div><b>{big}</b><span>{small}</span></div></div>"  # noqa: E731
     egp = lambda x: f"EGP {x:,.0f}"  # noqa: E731
     gap = (f"{s['gap_pct']:+.1f}%" if s["gap_pct"] is not None else "—")
     rows = "".join(
@@ -122,9 +124,9 @@ def savings_html(core: App) -> str:
     table = (f"<div class=tablewrap><table class=plain><thead><tr><th>Shop</th><th class='num wide'>Orders</th><th class='num wide'>Plan</th>"
              f"<th class=num>Paid</th><th class=num>Difference</th></tr></thead><tbody>{rows}</tbody></table></div>"
              f"<p class='muted small'>A steady difference means the fees of that shop are wrong. Correct them in Settings.</p>") if rows else ""
-    return (f"<h2 id=orders>What you save</h2><div class=panel><div class=stats>"
-            + tile(egp(m["saved"]), "saved this month") + tile(egp(m["spent"]), "spent this month")
-            + tile(gap, "really paid against the plan") + tile(egp(s["saved"]), "saved in total") + "</div>"
+    return (f"<h2 id=orders>{icon('piggy-bank')}What you save</h2><div class=panel><div class=stats>"
+            + tile("piggy-bank", egp(m["saved"]), "saved this month") + tile("wallet", egp(m["spent"]), "spent this month")
+            + tile("receipt-text", gap, "really paid against the plan") + tile("badge-check", egp(s["saved"]), "saved in total") + "</div>"
             f"<p class='muted small'>Saved = the whole basket at the cheapest single shop, minus what you spent. This month it counts "
             f"{m['counted']} of {m['baskets']} baskets: those with every order placed and a shop that had everything.</p>{table}</div>")
 
@@ -132,7 +134,7 @@ def savings_html(core: App) -> str:
 def watches_html(core: App, q: str) -> str:
     link = lambda u: u if u.startswith("http") else f"{u}{q}"  # noqa: E731
     notices = core.store.notices()
-    told = ("<h2 id=notices>What shopper told you</h2><div class=panel><ul class=list>" + "".join(
+    told = (f"<h2 id=notices>{icon('bell')}What shopper told you</h2><div class=panel><ul class=list>" + "".join(
         f"<li><span><b>{escape(title)}</b><br><span class=small>{escape(body)}</span></span><span class=rowactions>"
         f"<span class='muted small'>{when(at)}</span><a class=small href='{escape(link(url))}'"
         f"{' target=_blank rel=noopener' if url.startswith('http') else ''}>Open</a></span></li>"
@@ -141,13 +143,13 @@ def watches_html(core: App, q: str) -> str:
         f"<li><span><b>{escape(w.query)}</b><br><span class='muted small'>"
         + (f"EGP {w.last_price:,.2f} at {escape(label(core.settings, w.last_platform or ''))}, {when(w.checked_at)}" if w.last_price
            else "No exact match seen yet")
-        + (f" · tells you at EGP {w.target:,.2f}" if w.target is not None else " · tells you when it drops")
+        + (f". Tells you at EGP {w.target:,.2f}" if w.target is not None else ". Tells you when it drops")
         + f"</span></span><form method=post action='/watch/stop{q}' class=inline><input type=hidden name=id value={w.id}>"
           f"<button class=link>Stop</button></form></li>" for w in core.store.list_watches())
-    return (f"<h2 id=watches>Watch a price</h2><div class=panel><form method=post action='/watch/add{q}' class=savelist "
+    return (f"<h2 id=watches>{icon('trending-down')}Watch a price</h2><div class=panel><form method=post action='/watch/add{q}' class=savelist "
             f"style='margin:0;padding:0;border:0'><label>Item, with its size<input name=what list=past required maxlength=120 "
             f"placeholder='Nescafe classic 200g' autocomplete=off></label><label>Tell me at (EGP, optional)<input name=target "
-            f"inputmode=decimal autocomplete=off placeholder='any drop'></label><button>Watch</button></form>"
+            f"inputmode=decimal autocomplete=off placeholder='any drop'></label><button>{icon('eye')}Watch</button></form>"
             f"<p class='muted small'>Checked every {core.settings.watch_interval_hours:g} hours while the PC is on.</p>"
             f"{f'<ul class=list>{rows}</ul>' if rows else ''}</div>{told}")
 
@@ -160,28 +162,42 @@ def app_html(core: App, q: str) -> str:
         last = None
     action = lambda name, text, cls="quiet small": (  # noqa: E731
         f"<form method=post action='/app/{name}{q}' class=inline><button class='{cls}'>{text}</button></form>")
+    row = lambda sign, title, what, do, rid="": (  # noqa: E731
+        f"<li{rid}><span class=tile>{icon(sign)}</span><div><b>{title}</b><p>{what}</p></div><div class=do>{do}</div></li>")
     kept = bool(core.stop and os.environ.get("SHOPPER_KEEPER"))
-    run = (action("update", "Update shopper") + action("restart", "Restart") + action("stop", "Stop shopper", "link") if kept else
-           "<p class='muted small' style='margin:0'>This shopper was started by hand. Double-click <b>Install shopper</b> in its folder "
-           "once: then it starts by itself and updates from here.</p>")
-    update = f"<p class='muted small'>{escape(last['text'])}, {when(last['at'])}.</p>" if last else ""
-    awake = core.store.pref("keep_awake") == "1"
-    return (f"<h2 id=app>Your phone and notifications</h2><div class=panel><div class=actions style='margin-top:0'>"
-            f"<a class=btn href='/phone{q}'>Use shopper on your phone</a>"
-            f"<button type=button class=quiet id=install hidden>Install as an app</button>"
-            f"<button type=button class=quiet id=pushon data-key='{notify.public_key(core.store)}'>Turn on notifications here</button></div>"
-            f"<p class='small muted' id=pushsaid role=status>Notifications tell you when a search is ready and when a watched price "
-            f"drops, on each phone or laptop where you turn them on. {len(core.store.devices())} on now.</p></div>"
-            f"<h2 id=pc>The home PC</h2><div class=panel><div class=actions style='margin-top:0'>"
-            f"{action('chrome', 'Open Shopping Chrome to sign in')}{action('awake', 'Let the PC sleep again' if awake else 'Keep the PC awake while plugged in')}"
-            f"</div><p class='muted small'>noon, Amazon and Instashop are read through Shopping Chrome. shopper opens it by itself, "
-            f"minimised. The button shows it on the PC so you can sign in. Your phone reaches shopper only while the PC is awake.</p>"
-            f"<div class=actions>{run}</div>{update}</div>{PUSH_SCRIPT.replace('__Q__', q)}")
+    updated = f" {escape(last['text'])}, {when(last['at'])}." if last else ""
+    program = (row("refresh-cw", "Update", f"Gets the newest version and starts again.{updated}", action("update", "Update shopper"))
+               + row("power", "Stop or restart", "After a stop, open shopper from its icon on the PC. The phone cannot start it.",
+                     f"<div class=rowactions>{action('restart', 'Restart')}{action('stop', 'Stop shopper', 'link')}</div>") if kept else
+               row("info", "Started by hand", "Double-click <b>Install shopper</b> in its folder once. Then it opens from an icon and updates from here.", ""))
+    awake, auto = core.store.pref("keep_awake") == "1", core.store.pref("autostart")
+    start = row("play", "Start with Windows", (
+        "On. shopper starts hidden when you sign in, so the phone and the price watches work without opening it." if auto == "1" else
+        "Off. shopper starts when you open it. Until then the phone cannot reach it, and price watches wait.")
+        + (" An old start task is still there: run <code>schtasks /Delete /TN shopper /F</code> as administrator." if auto == "task" else ""),
+        action("autostart", "Turn off" if auto == "1" else "Turn on")) if kept else ""
+    n = len(core.store.devices())
+    return (f"<h2 id=app>{icon('smartphone')}Your phone and notifications</h2><div class=panel><ul class=rows>"
+            + row("smartphone", "Use shopper on your phone", "Scan one code, then open it from its own icon.",
+                  f"<a class='btn' href='/phone{q}'>Set up the phone</a>")
+            + f"<li id=install hidden><span class=tile>{icon('download')}</span><div><b>Install as an app</b><p>Its own window and icon on this device.</p></div>"
+              "<div class=do><button type=button class='quiet small'>Install</button></div></li>"
+            + f"<li><span class=tile>{icon('bell')}</span><div><b>Notifications on this device</b><p id=pushsaid role=status>When a search is ready or a "
+              f"watched price drops. On for {n} device{'s' if n != 1 else ''} now.</p></div><div class=do><button type=button class='quiet small' id=pushon "
+              f"data-key='{notify.public_key(core.store)}'>Turn on</button></div></li></ul></div>"
+            f"<h2 id=pc>{icon('monitor')}The home PC</h2><div class=panel><ul class=rows>"
+            + row("globe", "Shopping Chrome", "noon, Amazon and Instashop are read through it. shopper opens it minimised when a search needs it. "
+                  "This button brings it to the front of the PC.", action("chrome", "Open to sign in"))
+            + start
+            + row("moon", "Sleep", "The PC may sleep. Your phone reaches shopper only while it is awake." if not awake else
+                  "The PC stays awake while it is plugged in. Closing the lid still puts it to sleep.",
+                  action("awake", "Let the PC sleep again" if awake else "Keep the PC awake"))
+            + program + f"</ul></div>{PUSH_SCRIPT.replace('__Q__', q)}")
 
 
 PUSH_SCRIPT = """<script>(()=>{const b=document.getElementById('pushon'),said=t=>document.getElementById('pushsaid').textContent=t;
 const i=document.getElementById('install');let ask;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;i.hidden=false});
-i.onclick=async()=>{ask.prompt();await ask.userChoice;i.hidden=true};
+i.querySelector('button').onclick=async()=>{ask.prompt();await ask.userChoice;i.hidden=true};
 b.onclick=async()=>{if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){
 said('This browser cannot show notifications here. On an iPhone, add shopper to the Home Screen first, then open it from there. On Android, open it by its https address.');return}
 b.disabled=true;try{if(await Notification.requestPermission()!=='granted'){said('Notifications are blocked for shopper. Allow them in the browser settings, then press the button again.');return}
@@ -368,6 +384,14 @@ def register(api: FastAPI, core: App, check, q) -> None:
         check(t)
         if action == "awake":
             core.store.set_pref("keep_awake", "0" if core.store.pref("keep_awake") == "1" else "1")
+            return RedirectResponse(f"/{q(t)}#pc", status_code=303)
+        if action == "autostart":
+            on = core.store.pref("autostart") != "1"
+            try:
+                done = await asyncio.to_thread(set_autostart, core.settings.home, on)
+            except Exception as e:
+                raise HTTPException(status_code=409, detail=f"Windows did not allow the change: {e}") from e
+            core.store.set_pref("autostart", "1" if on else "0" if done else "task")
             return RedirectResponse(f"/{q(t)}#pc", status_code=303)
         if action == "chrome":
             from .browser import open_shopping_chrome

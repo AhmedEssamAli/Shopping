@@ -34,12 +34,17 @@ def wait_for(what, ok, seconds=90):
 s = desktop.load_settings()
 url, get = desktop.local_url(s), lambda path: httpx.get(url + path, trust_env=False, timeout=20)
 folders = desktop._powershell(desktop._FOLDERS + "$d.Desktop;$d.Programs;$d.Startup").splitlines()
-wait_for("three shortcuts", lambda: all((Path(f) / desktop.SHORTCUT).exists() for f in folders), 1)
-os.startfile(Path(folders[2]) / desktop.SHORTCUT)  # what Windows does at sign-in
-wait_for("the sign-in shortcut starts the server", lambda: desktop.ping(url))
+icon = [Path(f) / desktop.SHORTCUT for f in folders]
+wait_for("icons on the Desktop and in the Start menu, none at sign-in", lambda: [p.exists() for p in icon] == [True, True, False], 1)
+os.startfile(icon[1])  # the Start menu icon, with nothing running
+wait_for("the icon starts the server", lambda: desktop.ping(url))
 key = s.web_token
 wait_for("the home page opens", lambda: "What do you need?" in get(f"/?t={key}").text, 30)
 wait_for("update and stop buttons are there", lambda: "Update shopper" in get(f"/?t={key}").text, 5)
+httpx.post(f"{url}/app/autostart?t={key}", trust_env=False, timeout=60)
+wait_for("Settings turns the start with Windows on", icon[2].exists, 10)
+httpx.post(f"{url}/app/autostart?t={key}", trust_env=False, timeout=60)
+wait_for("and off again", lambda: not icon[2].exists(), 10)
 boot = get("/ping").json()["boot"]
 httpx.post(f"{url}/app/restart?t={key}", trust_env=False, timeout=20)
 wait_for("restart", lambda: get("/ping").json()["boot"] != boot)
@@ -50,7 +55,7 @@ state = json.loads((s.home / "update.json").read_text(encoding="utf-8"))
 print("ok  " if state["ok"] else "FAIL", state, flush=True)
 if not state["ok"]:
     sys.exit(1)
-os.startfile(Path(folders[0]) / desktop.SHORTCUT)  # the Desktop icon, with the server already running
+os.startfile(icon[0])  # the Desktop icon, with the server already running
 
 
 def app_windows():

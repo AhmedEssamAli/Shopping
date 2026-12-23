@@ -53,15 +53,17 @@ def _same_size(a: Size, b: Size) -> bool:
     return a.unit == b.unit and abs(a.total - b.total) <= 0.02 * max(a.total, b.total)
 
 
-def score(request: ItemRequest, offer: Offer, avoid: frozenset[str] = frozenset()) -> Match:
-    """``avoid``: extra words that block an exact match, learned from your choices."""
+def score(request: ItemRequest, offer: Offer, avoid: frozenset[str] = frozenset(),
+          allow: frozenset[str] = frozenset()) -> Match:
+    """``avoid``: extra words that block an exact match, learned from your choices. ``allow``: variant words that a
+    replacement rule accepts."""
     req = tokens(request.query)
     off = tokens(offer.name)
     if not req:
         return Match(request, offer, 0.0, False)
     covered = sum(has_word(w, off) for w in req) / len(req)
     extras = [w for w in off if not has_word(w, req)]
-    variant_extras = [w for w in extras if w in VARIANT_WORDS or w in avoid]
+    variant_extras = [w for w in extras if (w in VARIANT_WORDS and w not in allow) or w in avoid]
 
     s = covered * 100 - 4 * len(extras) - 10 * len(variant_extras)
     want, got = request.size, offer.size

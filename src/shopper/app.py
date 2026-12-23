@@ -327,7 +327,7 @@ class App:
                                "pushed": {s: v for (r, s), v in self.shop_pushes.items() if r == rid},
                                "plan_pushed": self.push_log.get(rid),
                                "paid": {o["shop"]: o["paid"] for o in self.store.orders(rid)}},
-                       usual=self.store.usual_price)
+                       usual=self.store.usual_price, default_rule=self.memory.default_rule())
         n = len(result.items)
         lines = ", ".join(r.request.query for r in result.items[:3]) + ("…" if n > 3 else "")
         total = f"EGP {result.best.total:,.2f}" if result.best else "no plan"
@@ -553,6 +553,21 @@ class App:
             self.memory.forget(r.request)
         else:
             return "stale"
+        self._replan(rid, memory=True)
+        return "ok"
+
+    # Replacement rules: what shopper may take when a shop does not have your product.
+    def set_rule(self, rid: str, item: int, line: str, rule: str) -> str:
+        """The rule of one line of an open comparison; "" follows the rule for every item. Plans again at once, from the
+        prices already found. Returns "ok", "stale" or "gone"."""
+        result = self.results.get(rid)
+        if result is None:
+            return "gone"
+        if not 0 <= item < len(result.items) or result.items[item].request.query != line:
+            return "stale"
+        if not self.memory.set_rule(result.items[item].request, rule):
+            return "stale"
+        self.store.log("rule", rid, f"{line}: {rule or 'default'}")
         self._replan(rid, memory=True)
         return "ok"
 

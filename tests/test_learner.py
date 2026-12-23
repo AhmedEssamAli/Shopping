@@ -37,7 +37,7 @@ async def test_yes_no_on_the_page_pins_or_rejects(tmp_path):
     app = core(tmp_path, {"seoudi": [("Nescafe Classic Coffee Jar 200g", 310.0)], "spinneys": [("Nescafe Classic Jar 200g", 289.0)]})
     client = TestClient(create_app(app))
     page = client.post("/compare?t=k", data={"item": ["Nescafe classic 200g"]}, follow_redirects=True)
-    assert "Right product?" in page.text and "match " in page.text
+    assert "Right product?" in page.text and " match</span>" in page.text
     rid = page.url.path.split("/")[-1]
     m = app.results[rid].best.assignments[0]
     no = client.post(f"/r/{rid}/deny?t=k", data={"item": 0, "platform": m.offer.platform, "offer": offer_key(m.offer)},

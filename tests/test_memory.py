@@ -118,7 +118,7 @@ async def test_telegram_buttons_pick_and_choose_again(tmp_path):
     result, _, rid = await app.run([COFFEE])
     kb = pick_keyboard(app, result, rid, 0)
     labels = [row[0].text for row in kb.inline_keyboard]
-    assert labels[0].startswith("Nescafe Classic Instant Coffee Pouch 200g — 261.99 Amazon") and len(kb.inline_keyboard) == 3
+    assert labels[0].startswith("Nescafe Classic Instant Coffee Pouch 200g — 261.99 Amazon") and len(kb.inline_keyboard) == 4  # three products, and any of them
     jar = next(row[0] for row in kb.inline_keyboard if "jar" in row[0].text.lower())
     assert parse_callback(jar.callback_data)[:3] == ("pick", rid, 0) and parse_callback("pk:x:y:z") is None
 

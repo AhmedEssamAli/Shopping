@@ -12,7 +12,8 @@ from urllib.parse import quote
 import zlib
 from functools import lru_cache
 
-THEME = "#16A34A"
+from .icons import icon
+from .theme import LIGHT, THEME
 
 SERVICE_WORKER = """const OFFLINE = '/offline';
 self.addEventListener('install', e => e.waitUntil(caches.open('shopper').then(c => c.add(OFFLINE)).then(() => self.skipWaiting())));
@@ -32,10 +33,10 @@ self.addEventListener('notificationclick', e => {
 });
 """
 
-OFFLINE_BODY = ("<h1>shopper is offline</h1><p class=muted>The home PC did not answer. Check that it is on, "
+OFFLINE_BODY = ("<div class='panel plan'><p>The home PC did not answer. Check that it is on, "
                 "awake and signed in to Tailscale, and that shopper is open on it.</p>"
                 "<p>The list you were typing is kept on this phone.</p>"
-                "<p><button onclick='location.reload()'>Retry</button></p>")
+                "<p><button onclick='location.reload()'>Retry</button></p></div>")
 
 
 def manifest(token: str | None) -> str:
@@ -43,7 +44,7 @@ def manifest(token: str | None) -> str:
     return json.dumps({
         "name": "shopper", "short_name": "shopper", "description": "Best basket price in New Cairo",
         "start_url": start, "scope": "/", "display": "standalone",
-        "background_color": "#F8FAFC", "theme_color": THEME,
+        "background_color": LIGHT["page"], "theme_color": THEME,
         "icons": [{"src": f"/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": "any maskable"}
                   for n in (192, 512)],
         # Android: shopper is in the share menu, so a list from WhatsApp opens in Check your list.
@@ -53,18 +54,17 @@ def manifest(token: str | None) -> str:
     })
 
 
-TABS = (("shop", "Shop", "M4 5h2l2.2 10h9.3L20 8H7.2M10 20h.01M17 20h.01"), ("lists", "Lists", "M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"),
-        ("orders", "Orders", "M5 8h14l-1 12H6L5 8zM9 8a3 3 0 0 1 6 0"), ("prices", "Prices", "M4 17l5-6 4 3 7-8M20 11V6h-5"),
-        ("settings", "Settings", "M4 7h9M17 7h3M4 17h3M11 17h9M15 4.8v4.4M9 14.8v4.4"))
+TABS = (("shop", "Shop", "shopping-basket"), ("lists", "Lists", "list-checks"), ("orders", "Orders", "receipt-text"),
+        ("prices", "Prices", "trending-down"), ("settings", "Settings", "sliders-horizontal"))
 
 
 def tabs_html(token: str | None, unseen: int = 0) -> str:
     """The app's own navigation: an app window has no address bar and no back button."""
     q = f"?t={quote(token)}" if token else ""
-    return "<nav class=tabs aria-label=shopper>" + "".join(
-        f"<a href='/{q}#go-{key}' data-go={key}><svg viewBox='0 0 24 24' aria-hidden=true><path d='{path}'/></svg>{name}"
+    return f"<nav class=tabs aria-label=shopper><span class=brand>{icon('shopping-basket')}shopper</span>" + "".join(
+        f"<a href='/{q}#go-{key}' data-go={key}>{icon(sign)}{name}"
         + (f"<b class=badge>{unseen}<span class=sr> new</span></b>" if key == "prices" and unseen else "") + "</a>"
-        for key, name, path in TABS) + "</nav>"
+        for key, name, sign in TABS) + "</nav>"
 
 
 def head_tags(token: str | None) -> str:
@@ -81,19 +81,29 @@ def add_head(html: str, token: str | None, unseen: int = 0) -> str:
 
 @lru_cache(maxsize=4)
 def icon_png(size: int) -> bytes:
-    """A white cart on green, drawn in code so the repo carries no binary files."""
+    """A white basket on bottle green with the mango price label, drawn in code so the repo carries no binary files."""
     s = size / 100  # draw on a 100-unit grid; content stays inside the maskable safe zone
+    rgb = lambda h: tuple(int(h[k:k + 2], 16) for k in (1, 3, 5))  # noqa: E731
+    green, white, mango = rgb(THEME), rgb("#F2F8F4"), rgb(LIGHT["label"])
 
-    def inside(x: float, y: float) -> bool:
-        x, y = x / s, y / s
-        basket = 30 <= y <= 56 and 28 + (y - 30) * 0.25 <= x <= 74 - (y - 30) * 0.25
-        handle = 22 <= x <= 32 and 26 <= y <= 31
-        wheels = any((x - cx) ** 2 + (y - 66) ** 2 <= 25 for cx in (40, 62))
-        return basket or handle or wheels
+    def colour(x: float, y: float) -> tuple[int, int, int]:
+        if (x - 67) ** 2 + (y - 35) ** 2 <= 12.5 ** 2:  # the label, with its hole
+            return green if (x - 67) ** 2 + (y - 35) ** 2 <= 3.6 ** 2 else mango
+        if (x - 67) ** 2 + (y - 35) ** 2 <= 16 ** 2:
+            return green
+        if 46 <= y <= 53 and 22 <= x <= 78:  # rim
+            return white
+        if 53 < y <= 76 and 28 + (y - 53) * 0.2 <= x <= 72 - (y - 53) * 0.2:  # basket with three gaps
+            return green if 58 <= y <= 70 and any(abs(x - c) <= 1.8 for c in (40, 50, 60)) else white
+        if 27 <= y <= 46 and abs(x - (43 - (y - 27) * 0.55)) <= 3:  # handle
+            return white
+        return green
 
-    green, white = bytes((0x16, 0xA3, 0x4A)), bytes((255, 255, 255))
-    rows = b"".join(b"\x00" + b"".join(white if inside(x + 0.5, y + 0.5) else green for x in range(size))
-                    for y in range(size))
+    def pixel(x: int, y: int) -> bytes:
+        dots = [colour((x + a) / s, (y + b) / s) for a in (0.25, 0.75) for b in (0.25, 0.75)]
+        return bytes(sum(d[k] for d in dots) // 4 for k in range(3))
+
+    rows = b"".join(b"\x00" + b"".join(pixel(x, y) for x in range(size)) for y in range(size))
 
     def chunk(kind: bytes, data: bytes) -> bytes:
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)

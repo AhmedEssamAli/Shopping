@@ -92,6 +92,8 @@ def pick_keyboard(core: App, result: CompareResult, rid: str, i: int) -> InlineK
         other = "" if c.exact else " (other size)"
         text = f"{c.label}{other} — {c.cheapest().price:,.2f} {shops}"
         rows.append([InlineKeyboardButton(text[:BUTTON_TEXT], callback_data=f"pk:{rid}:{i}:{c.key}")])
+    if result.items[i].needs_pick:
+        rows.append([InlineKeyboardButton("Any of these, the cheapest", callback_data=f"ay:{rid}:{i}:{line_tag(result.items[i].request.query)}")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -125,7 +127,7 @@ def check_keyboard(result: CompareResult, rid: str) -> InlineKeyboardMarkup | No
     best = result.best
     for i, r in enumerate(result.items):
         m = best.assignments.get(i) if best else None
-        if not m or r.pinned or r.needs_pick or len(rows) >= CHECK_LINES:
+        if not m or r.pinned or r.needs_pick or r.settled or m.replaced or len(rows) >= CHECK_LINES:
             continue
         conf = f" ({confidence_label(r.confidence)})" if r.confidence is not None else ""
         key = f"{rid}:{i}:{m.offer.platform}:{offer_key(m.offer)}"
@@ -226,11 +228,13 @@ def named_keyboard(names: list[tuple[str, int]]) -> InlineKeyboardMarkup:
 
 
 def parse_callback(data: str) -> tuple[str, str, int, str | None] | None:
-    """"pk:<rid>:<item>:<card key>" (pick) or "fg:<rid>:<item>" (choose again)."""
+    """"pk:<rid>:<item>:<card key>" (pick) "fg:<rid>:<item>" (choose again) or "ay:<rid>:<item>:<line tag>" (any)."""
     parts = (data or "").split(":")
     try:
         if parts[0] == "pk" and len(parts) == 4:
             return "pick", parts[1], int(parts[2]), parts[3]
+        if parts[0] == "ay" and len(parts) == 4:
+            return "any", parts[1], int(parts[2]), parts[3]
         if parts[0] == "fg" and len(parts) in (3, 4):  # "fg:<rid>:<item>:<line tag>"
             return "forget", parts[1], int(parts[2]), parts[3] if len(parts) == 4 else None
     except ValueError:
@@ -408,7 +412,7 @@ def build_bot(core: App) -> Application:
             return
         data = query.data or ""
         kind, _, rest = data.partition(":")
-        if kind in ("pk", "fg"):
+        if kind in ("pk", "fg", "ay"):
             await on_pick(update, query)
         elif kind == "wz":
             await on_wizard_button(update, query, rest)
@@ -538,16 +542,21 @@ def build_bot(core: App) -> Application:
         action, rid, i, key = parsed
         r = result.items[i] if 0 <= i < len(result.items) else None
         chosen = next((c.label for c in r.cards if c.key == key), None) if r else None
-        if action == "forget" and key and not (r and line_tag(r.request.query) == key):
+        if action in ("forget", "any") and key and not (r and line_tag(r.request.query) == key):
             await query.answer("The list changed; nothing was changed.", show_alert=True)
             return
-        if core.feedback(rid, action, i, card=key if action == "pick" else None) != "ok":
+        if r and (action == "any" or (action == "forget" and r.settled and not r.pinned)):  # the rule answers, or asks again
+            done = core.set_rule(rid, i, r.request.query, "any" if action == "any" else "ask")
+        else:
+            done = core.feedback(rid, action, i, card=key if action == "pick" else None)
+        if done != "ok":
             await query.answer("Already done, or that choice is no longer available.", show_alert=True)
             return
         await query.answer("Saved")
-        if action == "pick":
+        if action in ("pick", "any"):
             again = InlineKeyboardMarkup([[InlineKeyboardButton("Choose again", callback_data=f"fg:{rid}:{i}:{line_tag(r.request.query)}")]])
-            await safe_edit(query, f"Chosen for {r.request.query}: {chosen}. I will use it next time too.", again)
+            said = f"Chosen for {r.request.query}: {chosen}." if chosen else f"{r.request.query}: any of them, the cheapest."
+            await safe_edit(query, f"{said} I will use it next time too.", again)
         else:
             await safe_edit(query, f"Which one do you mean? {r.request.qty} × {r.request.query}",
                             pick_keyboard(core, result, rid, i))

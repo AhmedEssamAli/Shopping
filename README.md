@@ -7,10 +7,10 @@ It runs on your home PC as an app. You open it from its icon, on the PC or on yo
 ## Start here (Windows)
 
 1. Double-click **Install shopper** in this folder, once. It puts shopper on your Desktop and in the Start menu. It needs Python 3.11 or newer and Google Chrome.
-2. Open **shopper** from its icon. No black window: the server runs hidden, starts by itself when you sign in to Windows, and starts again after a crash.
-3. **Settings > Open Shopping Chrome to sign in**: sign in to noon and Amazon once. Later, shopper opens this window by itself, minimised.
+2. Open **shopper** from its icon. No black window: the server runs hidden, and starts again after a crash. It does not start with Windows unless you turn that on (see below).
+3. **Settings > Shopping Chrome > Open to sign in**: sign in to noon and Amazon once. Later, shopper opens this window minimised when a search needs it.
 4. **Settings > Use shopper on your phone**: four steps on one page, then scan the code with the phone.
-5. **Settings > Turn on notifications here**, on each phone or laptop that should get them.
+5. **Settings > Notifications on this device > Turn on**, on each phone or laptop that should get them.
 
 Closing the window does not stop shopper, because the phone still needs it. **Settings** also has **Update shopper**, **Restart** and **Stop shopper**. Double-click **Install shopper** again at any time: it keeps your lists, settings and sign-ins. `python -m shopper.desktop uninstall` removes the icons and keeps your data.
 
@@ -100,7 +100,7 @@ Typed and pasted lines use the same order: how many, brand, type, item, pieces x
 ## The home page
 
 Open `WEB_BASE_URL/?t=<WEB_TOKEN>`. It shows:
-- A step bar: **1 Add items · 2 Review · 3 Compare · 4 Order**.
+- A step bar: **Add items, Review, Compare, Order**.
 - Item rows (see above) with − / + quantity, and a box to paste a list. Rows compare at once; a pasted list, or **Compare the list**, first opens **Check your list**: every line as editable fields, with Remove, **Compare N items** and **Save as my list**. The item field suggests lines you used before.
 - **Products you chose before** as chips: tap one to put that line in the box.
 - **The household list**, with − / + per line, Remove, **Compare the list**, **Clear the list**, and **Keep a copy as** a named list.
@@ -129,7 +129,7 @@ They work without Telegram: when a search is ready, when a watched price drops o
 **Settings > Use shopper on your phone** guides you through these steps and shows the code to scan. By hand:
 
 
-The web page installs as an app on your phone's home screen. It opens full screen, with its own icon. The PC still does the work, so it must be on and awake. **Settings > Keep the PC awake while plugged in** helps; closing a laptop's lid still puts it to sleep, unless you change that in Windows. When the PC is off, the app shows "shopper is offline" instead of a browser error.
+The web page installs as an app on your phone's home screen. It opens full screen, with its own icon. The PC still does the work, so it must be on and awake, and shopper must be open (or started with Windows, see below). **Settings > Keep the PC awake** helps; closing a laptop's lid still puts it to sleep, unless you change that in Windows. When the PC is off, the app shows "shopper is offline" instead of a browser error.
 
 1. Finish the Tailscale step above, so the page has an `https://<pc>.<tailnet>.ts.net` address. An app installs only over https.
 2. On the phone, open the "Full table" link from any bot reply, or `WEB_BASE_URL/?t=<WEB_TOKEN>`.
@@ -142,7 +142,7 @@ In the app you paste a list, see the comparison, and press **Add the best plan t
 ## The comparison page
 
 - **1 shop / Up to 2 shops / Up to 3 shops** above the plan, each with its best total. Tap one to re-plan.
-- The best plan is a set of numbered **order cards**, largest first: each shop's lines, subtotal, fees and one action, **Add N items to cart** (noon, Amazon) or **Copy list and open the shop**, then **Done: order placed**. The plan shows "1 of 2 orders placed".
+- The best plan shows one yellow price label with the total, a bar with each shop's share, and one **order card** per shop, largest first: each shop's lines, subtotal, fees and one action, **Add N items to cart** (noon, Amazon) or **Copy list and open the shop**, then **Done: order placed**. The plan shows "1 of 2 orders placed".
 - **Filters** above the plan: shops (supermarkets, quick delivery, marketplaces, app shops), brands found, exact matches only. Applying re-plans without a search.
 - Each line shows its fields as chips; tap them (**Adjust search**) to change item, brand, type, size or pack and **Search again for this item**: only that line is searched again. A line no shop had opens this form.
 - **Which one do you mean?** shows one product per card (one brand, size, pack and variant) with the shops that sell it.
@@ -151,7 +151,7 @@ In the app you paste a list, see the comparison, and press **Add the best plan t
 - Each line has − / + and **Remove line** (with Undo). A change re-plans from the prices already fetched, in milliseconds, without searching the shops again. **Refresh prices** appears after 30 minutes.
 - `shopper stats` reads the measures from your own use: time to check a list, quantity changes, split plans fully ordered.
 
-Below the plan, each item shows one shelf label per shop, cheapest first; the cheapest exact match has a green border. Close matches have a dashed label. **If you buy everything in one shop** shows what the whole basket costs at each shop on its own; shops that miss items get a striped bar. It follows your phone's dark mode.
+Below the plan, each item shows one card per shop, cheapest first. The yellow price label marks the cheapest exact match. Close matches and replacements have a dashed border. A shop's round mark is its initials on a colour of its own, not its logo. The page follows your phone's dark mode.
 
 ## Use
 
@@ -189,9 +189,15 @@ Everything shopper knows is in one file, `~/.shopper/shopper.sqlite3` (Windows: 
 - Do not copy `shopper.sqlite3` by hand while shopper runs: the newest changes can still be in the `-wal` file next to it.
 - `.env`, `config/platforms.toml` changes and the Shopping Chrome sign-ins are not in the backup.
 
-## Start automatically on Windows
+## Start with Windows
 
-**Install shopper** does this. It replaces the older scheduled task of `scripts\windows\install-autostart.cmd`. The log is `%USERPROFILE%\.shopper\serve.log`. If you close and reopen Shopping Chrome later, shopper attaches again by itself. Start it now with `schtasks /Run /TN "shopper"`. Remove it with `schtasks /Delete /TN "shopper" /F`.
+Off by default. After a restart of the PC, open shopper from its icon once. Until then the phone cannot reach it, and price watches wait.
+
+- Turn it on in **Settings > Start with Windows**. shopper then starts hidden, without a window.
+- The first start after this update removes what older versions put in the Startup folder: the shopper shortcut, a shortcut to Shopping Chrome in shopper's folder, and the old scheduled task `shopper`. It touches nothing else there. If Windows refuses to delete the task, Settings shows the command to run as administrator.
+- If Chrome windows still open at sign-in, Windows itself restores them: turn off **Settings > Accounts > Sign-in options > Automatically save my restartable apps** in Windows.
+
+The log is `%USERPROFILE%\.shopper\serve.log`. If you close and reopen Shopping Chrome later, shopper attaches again by itself.
 
 ## Instashop shops
 
@@ -226,7 +232,27 @@ A short line like "Nescafe classic 200g" fits several products: a jar, a pouch a
 5. **In Telegram.** When several products fit a line, the bot sends "Which one do you mean?" with one button per product (size, pack type, lowest price, shops). Tap one; the bot confirms, offers **Choose again**, and sends the updated plan once every line is chosen.
 6. **Words you avoid.** When you pass over a pack or variant word twice and never choose it (for example "sachet"), it stops counting as an exact match on every line that does not ask for it. Choosing it once undoes this.
 
-**Right product? Yes / No.** Every line of a result asks it, on the page and in Telegram (one message with a Yes and a No per line). Yes pins that product, like **This one**. No removes it, like **not this**, and shows the next best.
+## When your product is missing
+
+Each item can have one replacement rule. shopper keeps it with the item and uses it in every later comparison, so it asks less.
+
+| Rule | What shopper takes when a shop does not have your product |
+|---|---|
+| Ask me (the start value) | Shows the closest product as a close match, and you decide |
+| My product only | Nothing. The item is left out when no shop has it |
+| Same brand | Another type or pack of the same brand, in the same size. Never another flavour |
+| Any brand | The cheapest one of the same type and size |
+| Nearest size | The same product, from half to twice your size, the closest one |
+
+- Set it under the item, on the result page or in the household list: **If it is missing**. **Settings > When your product is missing** sets the rule for every item without its own.
+- **Any of these is fine**, above the product cards (also a button in Telegram), sets **Any brand** for that line: the cheapest wins and shopper does not ask again.
+- Your own product always wins. The plan uses a replacement only where the alternative is a missing item, and marks it: "Replacement, another brand".
+- With any rule except **Ask me**, a product that does not fit the rule stays out. The page says that your rule left the item out.
+- A rule change plans again at once, without a search. A new search asks a shop a second, wider question only when it has nothing that fits.
+
+## Yes, no, and what shopper learns
+
+**Right product? Yes / No.** Every line of a result asks it, until you choose the product or a rule settles the line, on the page and in Telegram (one message with a Yes and a No per line). Yes pins that product, like **This one**. No removes it, like **not this**, and shows the next best.
 
 **The learner** (`learner.py`) turns every answer, pick and "not this" into a labelled example and updates a small logistic-regression model at once, from features such as word coverage, size agreement, variant words, brand and price against the cheapest. Each line shows its **match confidence** (high, medium, low), so you see where the search may have missed. After 20 answers, the learner also drops candidates it rates as probably wrong (below 25%) before the cheapest exact match is chosen. The examples are kept in the SQLite file, so the model can be retrained or checked later.
 
@@ -256,18 +282,20 @@ src/shopper/
   entry.py         the six fields of an item, read from a typed line
   units.py         size and pack parsing
   matching.py      exact / close match rules
+  rules.py         replacement rules: what may stand in for a missing product
   memory.py        your picks, rejects and avoided words
   learner.py       the small model trained by your answers
   optimizer.py     landed-cost basket split
   service.py       parallel search, match, optimise
   parsing.py       list parsing (local, or Claude for Arabic and free text)
   browser.py       persistent profile, login, capture
-  report.py        Telegram text and HTML table
+  report.py        Telegram text and the result page
+  theme.py         colours, fonts and all styles · icons.py: Lucide icons (ISC licence), item and shop marks
   watcher.py       price watches and alerts
   bot.py · web.py · pwa.py (phone app) · cli.py · stats.py
   store.py         SQLite: lists, price history, backups
   saved.py         keeps open comparisons across restarts
-tests/             216 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
+tests/             236 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
 ```
 
 Run the tests with `pip install -e ".[dev]" && pytest -n 4`. What is next, and why: [docs/roadmap.md](docs/roadmap.md). Rules for changing the code: [CLAUDE.md](CLAUDE.md).

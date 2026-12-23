@@ -1,8 +1,8 @@
 """shopper as a desktop app: one icon starts everything, with no console window.
 
 ``python -m shopper.desktop``            open the app window; start the server first if it is not running
-``python -m shopper.desktop background`` start the server only (at sign-in, so the phone works too)
-``python -m shopper.desktop install``    Desktop, Start menu and sign-in shortcuts (Windows)
+``python -m shopper.desktop background`` start the server only (at sign-in, if you turned that on in Settings)
+``python -m shopper.desktop install``    Desktop and Start menu shortcuts (Windows)
 ``python -m shopper.desktop uninstall``  remove those shortcuts; your data stays
 ``python -m shopper.desktop keep``       internal: runs the server and starts it again after a crash or an update
 
@@ -217,13 +217,55 @@ def _powershell(script: str) -> str:
     return r.stdout.strip()
 
 
-def _drop_old_task() -> None:
-    """The scheduled task of install-autostart.cmd would start a second server at every sign-in."""
+def _drop_old_task() -> bool:
+    """The scheduled task of install-autostart.cmd would start shopper at every sign-in. False: it is still there."""
     if subprocess.run(["schtasks", "/Query", "/TN", "shopper"], capture_output=True, **QUIET).returncode == 0:
         subprocess.run(["schtasks", "/End", "/TN", "shopper"], capture_output=True, **QUIET)
         gone = subprocess.run(["schtasks", "/Delete", "/TN", "shopper", "/F"], capture_output=True, **QUIET).returncode == 0
         print("Replaced the old start task." if gone else
               'Could not remove the old start task. Run as administrator: schtasks /Delete /TN "shopper" /F')
+        return gone
+    return True
+
+
+def _quote(x) -> str:
+    return "'" + str(x).replace("'", "''") + "'"
+
+
+def _shortcut(folder: str, icon: Path, args: str = "") -> str:
+    return (f"$l=$w.CreateShortcut((Join-Path $d.{folder} '{SHORTCUT}'));"
+            f"$l.TargetPath={_quote(Path(sys.executable).with_name('pythonw.exe'))};"
+            f"$l.Arguments='-m shopper.desktop{args}';$l.WorkingDirectory={_quote(REPO_ROOT)};"
+            f"$l.IconLocation={_quote(icon)};$l.Description='Cheapest basket in New Cairo';$l.Save();")
+
+
+def set_autostart(home: Path, on: bool) -> bool:
+    """Start with Windows, or not. Off also removes what older versions and guides put there: the sign-in shortcut, a
+    shortcut to a file in shopper's folder (Shopping Chrome), and the scheduled task. Nothing else in the Startup
+    folder is touched. Returns False when Windows refused a part of it."""
+    if not WINDOWS:
+        return True
+    if on:
+        _powershell(_FOLDERS + _shortcut("Startup", _ico(home / "shopper.ico"), " background"))
+        return True
+    gone = _drop_old_task()
+    _powershell(_FOLDERS + f"$home2={_quote(str(REPO_ROOT).rstrip(chr(92)) + chr(92))};"
+                "Get-ChildItem -LiteralPath $d.Startup -Filter *.lnk|%{$l=$w.CreateShortcut($_.FullName);"
+                f"if($_.Name -eq '{SHORTCUT}' -or $l.TargetPath.StartsWith($home2,'OrdinalIgnoreCase')"
+                " -or $l.Arguments -like '*start-shopping-chrome*'){Remove-Item -LiteralPath $_.FullName}};"
+                "Get-ChildItem -LiteralPath $d.Startup -Filter 'start-shop*.cmd'|Remove-Item")
+    return gone
+
+
+def autostart_once(store, home: Path) -> None:
+    """shopper used to start with Windows. Since 2026-12-23 it does so only if you turn it on, so take the old
+    shortcuts away once."""
+    if store.pref("autostart") is None:
+        try:
+            done = set_autostart(home, False)
+            store.set_pref("autostart", "0" if done else "task")
+        except Exception as e:  # noqa: BLE001 - try again at the next start
+            print("Could not turn off the start with Windows:", e, file=sys.stderr)
 
 
 def install() -> None:
@@ -233,16 +275,12 @@ def install() -> None:
     ensure_web_token(s.home)
     if not WINDOWS:
         sys.exit("The shortcuts are for Windows. Here, run: python -m shopper.desktop")
-    _drop_old_task()
-    quote = lambda x: "'" + str(x).replace("'", "''") + "'"  # noqa: E731
-    target, icon = Path(sys.executable).with_name("pythonw.exe"), _ico(s.home / "shopper.ico")
-    script = _FOLDERS
-    for folder, args in (("Desktop", ""), ("Programs", ""), ("Startup", " background")):
-        script += (f"$l=$w.CreateShortcut((Join-Path $d.{folder} '{SHORTCUT}'));$l.TargetPath={quote(target)};"
-                   f"$l.Arguments='-m shopper.desktop{args}';$l.WorkingDirectory={quote(REPO_ROOT)};"
-                   f"$l.IconLocation={quote(icon)};$l.Description='Cheapest basket in New Cairo';$l.Save();")
-    _powershell(script)
-    print("Installed: shopper is on your Desktop and in the Start menu, and starts by itself when you sign in.")
+    from .store import Store
+
+    icon = _ico(s.home / "shopper.ico")
+    _powershell(_FOLDERS + _shortcut("Desktop", icon) + _shortcut("Programs", icon))
+    autostart_once(Store(s.db_path), s.home)
+    print("Installed: shopper is on your Desktop and in the Start menu. It starts when you open it.")
 
 
 def uninstall() -> None:

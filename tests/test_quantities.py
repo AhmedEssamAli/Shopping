@@ -100,7 +100,7 @@ def test_pasted_list_goes_to_the_review_step(tmp_path):
     assert not app.results  # no shop searched yet
     assert page.text.count("class=itemrow") == 3 and "value='Juhayna'" in page.text and "value='skimmed'" in page.text
     assert "<option selected>L</option>" in page.text and "value='30'" in page.text and "value='4'" in page.text
-    assert "Compare <span id=count>3</span> items" in page.text and "aria-current=step><b>2</b>" in page.text
+    assert "Compare <span id=count>3</span> items" in page.text and "aria-current=step>Review" in page.text
     # The rows as shown (after edits) are what gets compared, or saved as the list.
     data = {"item": ["milk", "rice"], "brand": ["Juhayna", "Al Doha"], "kind": ["skimmed", "basmati"], "amount": ["1", "5"],
             "unit": ["L", "kg"], "pieces": ["", ""], "qty": ["5", "1"]}
@@ -119,12 +119,12 @@ async def test_order_cards_copy_tick_and_progress(tmp_path):
     client = TestClient(create_app(app))
     page = client.get(f"/r/{rid}?t=k").text
     n = len(result.best.platforms)
-    assert f"Order 1 of {n}" in page and "Copy list and open" in page and "data-text='2 × Juhayna Skimmed Milk 1L" in page
+    assert page.count("<article class='order") == n and "Copy list and open" in page and "data-text='2 × Juhayna Skimmed Milk 1L" in page
     if n > 1:
         assert f"<b>0 of {n}</b> orders placed" in page
     shop = result.best.platforms[0]
     page = client.post(f"/r/{rid}/done?t=k", data={"shop": shop, "done": 1}, follow_redirects=True).text
-    assert "Placed" in page and "Mark as not placed" in page and "aria-current=step><b>4</b>" in page
+    assert "Placed" in page and "Mark as not placed" in page and "aria-current=step>Order" in page
     client.post(f"/r/{rid}/done?t=k", data={"shop": shop, "done": 0})
     assert "Mark as not placed" not in client.get(f"/r/{rid}?t=k").text
     app.store.prune_snapshots(-1); app.results.clear()

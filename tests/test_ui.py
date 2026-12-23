@@ -119,7 +119,7 @@ def test_home_page_list_chips_recent_and_shops(tmp_path):
     client.post(f"/r/{rid}/pick?t=k", data={"item": 0, "card": app.results[rid].items[0].cards[0].key})
     home = client.get("/?t=k").text
     assert "What you usually buy" in home and "data-line='Nescafe classic 200g'" in home
-    assert "Recent comparisons" in home and f"/r/{rid}?t=k" in home and "2 items: Nescafe classic 200g, rice 5kg" in home
+    assert "Recent comparisons" in home and f"/r/{rid}?t=k" in home and ">Nescafe classic 200g, rice 5kg</a>" in home and "2 items, " in home
     assert "<b>Live</b>" in home
     client.post("/list/remove?t=k", data={"index": 0})
     assert [i.query for i in app.list_items()] == ["rice 5kg"]

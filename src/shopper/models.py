@@ -60,6 +60,7 @@ class Match:
     score: float  # 0-100
     exact: bool  # name covers the request and the size agrees
     pinned: bool = False  # the product you chose for this line before
+    replaced: str = ""  # what differs from your product, when a replacement rule allowed another one
 
     @property
     def line_total(self) -> float:

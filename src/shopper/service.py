@@ -9,9 +9,10 @@ from datetime import datetime
 from .adapters import Adapter, NotCalibrated
 from .config import Settings
 from .matching import ValueTip, best_match, value_tip
-from .memory import Memory, ProductCard, Recall, offer_id, product_cards
+from .memory import Memory, ProductCard, Recall, brand_of, offer_id, product_cards
 from .models import ItemRequest, Match, Offer, PlatformFees, Proposal, now_utc
 from .optimizer import best_single, optimise
+from .rules import keep_nearest, line_brand, replacement, same_brand, wider_phrase
 from .units import strip_sizes
 
 log = logging.getLogger(__name__)
@@ -32,10 +33,19 @@ class ItemResult:
         return bool(self.recall and self.recall.pins)
 
     @property
+    def rule(self) -> str:
+        return self.recall.rule if self.recall else "ask"
+
+    @property
+    def settled(self) -> bool:
+        """The item's rule already answers "which one do you mean?": any brand or pack that fits is fine."""
+        return self.rule == "any" or (self.rule == "brand" and bool(line_brand(self.request)))
+
+    @property
     def needs_pick(self) -> bool:
         """More than one distinct product fits the line and you have not chosen yet."""
         # Brands alone do not ask: an empty brand field means any brand, cheapest wins.
-        return not self.pinned and len({c.group for c in self.cards if c.exact}) > 1
+        return not self.pinned and not self.settled and len({c.group for c in self.cards if c.exact}) > 1
 
 
 @dataclass
@@ -85,8 +95,29 @@ def match_on(request: ItemRequest, platform: str, offers: list[Offer], recall: R
     if hit:
         return Match(request, hit, 100.0, True, pinned=True)
     target = ItemRequest(recall.canonical, request.qty) if recall.canonical else request
-    m = best_match(target, offers, recall.avoid, keep)
+    if recall.rule != "ask" and recall.pins:  # with a rule, "your product" includes its brand, also one shopper does not know
+        mine = [o for o in offers if same_brand(brand_of(o.name), recall.brand)]
+    else:
+        mine = offers
+    m = best_match(target, mine, recall.avoid, keep)
+    if recall.rule != "ask" and not (m and m.exact):
+        return replacement(request, offers, recall)
     return Match(request, m.offer, m.score, m.exact) if m else None
+
+
+async def search_shop(a: Adapter, request: ItemRequest, recall: Recall | None) -> list[Offer]:
+    """One shop's offers for a line. When it has nothing the line's rule allows, a second search leaves out what the
+    rule leaves open: "any brand" of a shop that does not sell Juhayna needs a search without "Juhayna"."""
+    first = search_phrase(request, recall)
+    offers = await a.search(first)
+    wider = wider_phrase(request, recall)
+    if wider and wider.lower() != first.lower() and match_on(request, a.name, offers, recall) is None:
+        have = {offer_id(o) for o in offers}
+        try:
+            offers = offers + [o for o in await a.search(wider) if offer_id(o) not in have]
+        except Exception:  # the first search worked, so its prices still count
+            log.warning("%s: the wider search failed", a.name, exc_info=True)
+    return offers
 
 
 async def compare(
@@ -108,7 +139,7 @@ async def compare(
     async def run(i: int, a: Adapter) -> None:
         async with limits[a.name]:
             try:
-                offers = await a.search(search_phrase(requests[i], results[i].recall))
+                offers = await search_shop(a, requests[i], results[i].recall)
             except NotCalibrated as e:
                 errors[a.name] = str(e)
                 offers = None
@@ -137,7 +168,7 @@ async def search_line(request: ItemRequest, settings: Settings, adapters: dict[s
     async def run(a: Adapter) -> None:
         async with limits[a.name]:
             try:
-                r.candidates[a.name] = await a.search(search_phrase(request, r.recall))
+                r.candidates[a.name] = await search_shop(a, request, r.recall)
             except NotCalibrated as e:
                 errors[a.name] = str(e)
             except Exception as e:
@@ -159,6 +190,10 @@ def assemble(result: CompareResult, settings: Settings, adapters: dict[str, Adap
         wanted = line_brands(r, result.brands)
         r.matches = {p: match_on(r.request, p, brand_filter(offers, wanted), r.recall, learner)
                      for p, offers in r.candidates.items() if p not in result.excluded}
+        if r.rule == "size":
+            want = ItemRequest(r.recall.canonical or r.request.query).size
+            if want:
+                keep_nearest(r.matches, want)
         rejected = r.recall.rejected if r.recall else set()
         r.cards = product_cards(r.request, [o for p, offers in r.candidates.items() if p not in result.excluded
                                             for o in brand_filter(offers, wanted)],
@@ -180,7 +215,6 @@ def assemble(result: CompareResult, settings: Settings, adapters: dict[str, Adap
 def brand_filter(offers: list[Offer], brands: set[str]) -> list[Offer]:
     if not brands:
         return offers
-    from .memory import brand_of
     return [o for o in offers if brand_of(o.name) in brands]
 
 
@@ -189,7 +223,6 @@ def line_brands(r: "ItemResult", brands: set[str]) -> set[str]:
     ticking Juhayna for the milk must not empty the rice."""
     if not brands:
         return brands
-    from .memory import brand_of
     return brands if any(brand_of(o.name) in brands for offers in r.candidates.values() for o in offers) else set()
 
 

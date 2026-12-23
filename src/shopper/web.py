@@ -19,10 +19,13 @@ import asyncio
 
 from . import panel, pwa
 from .app import App
-from .models import now_utc
+from .models import ItemRequest, now_utc
 from .entry import compose, entry_of, read_entry
 from .saved import SNAPSHOT_DAYS
-from .report import ROW_LISTS, fields_html, item_row, page, stepper, steps_html
+from .icons import icon, item_icon_name, item_mark
+from .report import ROW_LISTS, fields_html, item_row, page, rule_html, rules_for, stepper, steps_html
+from .rules import RULES
+from .theme import CSS
 
 
 def _local(iso: str) -> str:
@@ -31,6 +34,12 @@ def _local(iso: str) -> str:
         return datetime.fromisoformat(iso).astimezone().strftime("%d %b, %H:%M")
     except ValueError:
         return ""
+
+
+def _split(summary: str) -> tuple[str, str, str]:
+    """"4 items: milk, rice… — EGP 428.46" as ("4 items, ", "milk, rice…", "EGP 428.46")."""
+    m = re.fullmatch(r"(\d+ items?): (.*) — (.*)", summary or "")
+    return (f"{m[1]}, ", m[2], m[3]) if m else ("", summary or "Comparison", "")
 
 
 log = logging.getLogger(__name__)
@@ -69,7 +78,7 @@ FORM_SCRIPT = ("<script>const prev=r=>{const v=n=>(r.querySelector(`[name=${n}]`
 
 # The app's tabs are sections of one page, so switching needs no request. An address like #fees opens its tab.
 TAB_FIRST = ("<script>const TABS={go:'',list:'lists',lists:'lists',orders:'orders',recent:'orders',watches:'prices',notices:'prices',"
-             "fees:'settings',area:'settings',prices:'settings',app:'settings',pc:'settings',shops:'settings'},"
+             "fees:'settings',rules:'settings',area:'settings',prices:'settings',app:'settings',pc:'settings',shops:'settings'},"
              "openTab=()=>{const h=location.hash.slice(1),k=h.split('-')[0];"
              "document.documentElement.dataset.tab=(k==='go'?h.slice(3):TABS[k])||'shop'};openTab()</script>")
 TAB_SCRIPT = ("<script>(()=>{const show=()=>{openTab();const n=document.documentElement.dataset.tab;"
@@ -189,19 +198,19 @@ def create_app(core: App) -> FastAPI:
             f"<form method=post action='/prices/delete{q(t)}' class=inline><input type=hidden name=entry value={i}>"
             f"<button class=link>Delete</button></form></span></li>"
             for i, p, name, price, at in core.prices.latest()[:12])
-        return (f"<h2 id=prices>Prices from the apps</h2><form method=post action='/prices/add{q(t)}' class=panel>"
+        return (f"<h2 id=prices>{icon('smartphone')}Prices from the apps</h2><form method=post action='/prices/add{q(t)}' class=panel>"
                 f"<p class='muted small' style='margin:0 0 8px'>Breadfast and Rabbit have no website catalogue. Type what "
                 f"the app shows, one per line, like <code>Juhayna skimmed milk 1L = 54.95</code>. Comparisons use these "
                 f"prices for 30 days.</p><p><label>Shop <select name=shop>{options}</select></label></p>"
                 f"<textarea name=lines style='min-height:110px' required></textarea>"
-                f"<div class=actions><button>Save prices</button></div></form>"
+                f"<div class=actions><button>{icon('check')}Save prices</button></div></form>"
                 f"<form method=post action='/prices/screenshot{q(t)}' enctype=multipart/form-data class=panel>"
                 f"<p class='muted small' style='margin:0 0 8px'><b>Faster:</b> take a screenshot of the app's search "
                 f"results and upload it. shopper reads each product and price (Claude, needs ANTHROPIC_API_KEY). "
                 f"In Telegram, just send the screenshot with the caption <code>breadfast</code> or <code>rabbit</code>.</p>"
                 f"<p><label>Shop <select name=shop>{options}</select></label></p>"
                 f"<p><input type=file name=image accept='image/*' required></p>"
-                f"<div class=actions><button>Read the screenshot</button></div></form>"
+                f"<div class=actions><button>{icon('camera')}Read the screenshot</button></div></form>"
                 + (f"<div class=panel><ul class=list>{rows}</ul></div>" if rows else ""))
 
     async def areas_html(t: str | None) -> str:
@@ -229,8 +238,8 @@ def create_app(core: App) -> FastAPI:
                          f"<p class=small style='margin:0 0 8px'><b>{escape(a.label)}</b> prices and stock depend on the branch "
                          f"that serves your area. {now}</p><p><select name=district aria-label='{escape(a.label)} area' required>"
                          f"<option value=''>Choose your area</option>{opts}</select></p>"
-                         f"<div class=actions><button>Use this area</button></div></form>")
-        return ("<h2 id=area>Your delivery area</h2>" + "".join(parts)) if parts else ""
+                         f"<div class=actions><button>{icon('check')}Use this area</button></div></form>")
+        return (f"<h2 id=area>{icon('map-pin')}Your delivery area</h2>" + "".join(parts)) if parts else ""
 
     def shops_html() -> str:
         groups: dict[str, list[str]] = {}
@@ -239,32 +248,47 @@ def create_app(core: App) -> FastAPI:
                 groups.setdefault(p.status, []).append(p.label)
         rows = "".join(f"<p class=small><b>{escape(STATUS.get(k, k))}</b><br>{escape(', '.join(sorted(v)))}</p>"
                        for k, v in sorted(groups.items(), key=lambda kv: list(STATUS).index(kv[0]) if kv[0] in STATUS else 9))
-        return f"<h2 id=shops>How each shop is read</h2><div class=panel>{rows}</div>"
+        return f"<h2 id=shops>{icon('store')}How each shop is read</h2><div class=panel>{rows}</div>"
+
+    def rules_panel(t: str | None) -> str:
+        """The rule for every item that has none of its own."""
+        now = core.memory.default_rule()
+        choices = "".join(f"<button name=rule value='{k}' aria-pressed={'true' if k == now else 'false'}><span>{name}<small>{what}</small></span></button>"
+                          for k, (name, what) in RULES.items())
+        return (f"<h2 id=rules>{icon('arrow-right-left')}When your product is missing</h2><div class=panel><p class=hint>The rule for every item "
+                f"without its own. A replacement is used only where no better match is found, and the plan always marks it.</p>"
+                f"<form method=post action='/rule{q(t)}' class=rulebook>{choices}</form></div>")
+
+    @api.post("/rule")
+    async def default_rule(rule: str = Form(""), t: str | None = Query(None)):
+        check(t)
+        if not core.memory.set_rule(None, rule):
+            raise HTTPException(status_code=400, detail="Choose one of the rules.")
+        return RedirectResponse(f"/{q(t)}#rules", status_code=303)
 
     @api.get("/", response_class=HTMLResponse)
     async def home(t: str | None = Query(None)):
         check(t)
-        header = (f"<span class=eyebrow>Groceries delivered to {escape(core.settings.area_name)}</span>"
-                  f"<h1>What do you need?</h1><p>Add your items. shopper checks every shop that delivers to you "
-                  f"and finds the cheapest way to buy them, after fees.</p>{steps_html(1)}")
+        header = (f"<p class=where>{icon('map-pin')}{escape(core.settings.area_name)}</p>"
+                  f"<h1>What do you need?</h1><p>shopper checks every shop that delivers to you and finds the cheapest way "
+                  f"to buy it all, after fees.</p>{steps_html(1)}")
         # What you buy most, then products you chose: one tap fills a row, a second tap makes it two.
         usual = {line.lower(): (line, f"compared {n} times" if n > 1 else "compared once") for line, n in core.store.common_lines()}
         for line, words in core.memory.chosen_lines():
             usual[line.lower()] = (line, words or "chosen before")
-        chips = ("<p class='muted small' style='margin:0 0 6px'>What you usually buy: tap to add, tap again for one more</p>"
+        chips = ("<p class=hint>What you usually buy. Tap to add, tap again for one more.</p>"
                  "<div class='chips usual'>" + "".join(
                      f"<button type=button class=chip data-line='{escape(line)}' data-row='{escape(row_values(line))}' "
-                     f"title='{escape(words)}'>{escape(line)}</button>" for line, words in list(usual.values())[:16])
+                     f"title='{escape(words)}'>{icon(item_icon_name(line))}{escape(line)}</button>" for line, words in list(usual.values())[:16])
                  + "</div>") if usual else ""
         busy = "".join(f"<p class='notice small'><b>Searching now:</b> {job.answered} of {len(job.shops)} shops finished. "
                        f"<a href='/wait/{job.id}{q(t)}'>Show the progress</a></p>" for job in core.jobs.values() if job.running)
         guide = READING_RULES
         form = (f"<form method=post action='/compare{q(t)}' class='panel plan'>"
-                f"{busy}{chips}<p class='muted small' style='margin:0 0 10px'>One item per row. Only the item is required. Every field "
-                f"you fill must match; every field you leave empty is open.</p>"
+                f"{busy}{chips}<p class=hint>Only the item is required. A field you fill must match. An empty field is open.</p>"
                 f"<p class='notice small' id=kept hidden><b>Your unfinished list is back.</b> "
                 f"<button type=button class=link id=fresh>Start a new one</button></p>"
-                f"<div id=rows>{item_row() * 2}</div>{ROW_LISTS}{past_list()}<button type=button class=quiet id=addrow>Add another item</button>{guide}"
+                f"<div id=rows>{item_row() * 2}</div>{ROW_LISTS}{past_list()}<button type=button class='quiet small' id=addrow>{icon('plus')}Add another item</button>{guide}"
                 f"<details class=choose><summary>Or paste a list</summary>"
                 f"<p class='muted small' style='margin:8px 0'>One item per line: <code>2 Juhayna full cream milk 1L</code>, or "
                 f"exactly by field: <code>milk | Juhayna | full cream | 1L | | 2</code>. Arabic works too. "
@@ -274,31 +298,36 @@ def create_app(core: App) -> FastAPI:
                 f"<p class=small><label><input type=checkbox name=exact value=1> Exact matches only</label></p>"
                 f"<p class=small><label>Most orders to split into <input name=max_orders type=number min=1 max=4 "
                 f"value={core.settings.max_orders}></label></p></details>"
-                f"<div class=actions><button>Compare prices</button>"
-                f"<button class=quiet formaction='/list/add{q(t)}'>Add to the list</button></div></form>")
+                f"<div class=actions><button>{icon('search')}Compare prices</button>"
+                f"<button class=quiet formaction='/list/add{q(t)}'>{icon('list-checks')}Add to the list</button></div></form>")
         items = core.list_items()
         if items:
-            rows = "".join(f"<li id=list-{i}><span class=listline>{stepper(f'/list/qty', q(t), it.qty, {'index': i, 'line': it.query}, it.query)}"
-                           f"<span>{escape(it.query)}{fields_html(it.query)}</span></span>"
-                           f"<form method=post action='/list/remove{q(t)}' class=inline><input type=hidden name=index value={i}>"
-                           f"<input type=hidden name=line value='{escape(it.query)}'>"
-                           f"<button class=link>Remove</button></form></li>" for i, it in enumerate(items))
-            saved = (f"<h2>The household list</h2><div class=panel><ul class=list>{rows}</ul><div class=actions>"
-                     f"<form method=post action='/list/compare{q(t)}' class=inline><button>Compare the list</button></form>"
+            default, rows = core.memory.default_rule(), ""
+            for i, it in enumerate(items):
+                recall = core.memory.recall(it)
+                rows += (f"<li id=list-{i}>{item_mark(it.query)}<div class=what><b>{escape(it.query)}</b>{fields_html(it.query)}</div>"
+                         f"{stepper('/list/qty', q(t), it.qty, {'index': i, 'line': it.query}, it.query)}"
+                         f"<form method=post action='/list/remove{q(t)}' class='inline drop'><input type=hidden name=index value={i}>"
+                         f"<input type=hidden name=line value='{escape(it.query)}'>"
+                         f"<button class=link aria-label='Remove {escape(it.query)}'>{icon('trash-2')}Remove</button></form><div class=below>"
+                         f"{rule_html('/list/rule', q(t), recall.rule, recall.own_rule, default, {'index': i, 'line': it.query}, rules_for(it, recall))}"
+                         f"</div></li>")
+            saved = (f"<h2>{icon('list-checks')}The household list</h2><div class=panel><ul class='list basket'>{rows}</ul><div class=actions>"
+                     f"<form method=post action='/list/compare{q(t)}' class=inline><button>{icon('search')}Compare the list</button></form>"
                      f"<form method=post action='/list/clear{q(t)}' class=inline><button class=quiet>Clear the list</button></form>"
                      f"</div><form method=post action='/lists/save{q(t)}' class=savelist><label>Keep a copy as"
                      f"<input name=name list=listnames placeholder='Weekly' required maxlength=40></label>"
-                     f"<button class=quiet>Save list</button></form></div>")
+                     f"<button class=quiet>{icon('bookmark')}Save list</button></form></div>")
         else:
-            saved = ("<h2>The household list</h2><div class=panel><p class='muted small' style='margin:0'>Empty. Add lines "
-                     "above, send /add in Telegram, or press Save as my list under a result.</p></div>")
+            saved = (f"<h2>{icon('list-checks')}The household list</h2><div class='panel empty'><span class=tile>{icon('shopping-basket')}</span>"
+                     f"<p>Nothing here yet. Type items in <a href='#go-shop'>Shop</a> and press Add to the list.</p></div>")
         before = core.previous_list()
         if before:
-            saved += (f"<form method=post action='/list/undo{q(t)}' class=inline><button class=link>Bring back the previous "
+            saved += (f"<form method=post action='/list/undo{q(t)}' class=inline><button class=link>{icon('undo-2')}Bring back the previous "
                       f"list ({len(before)} line{'s' if len(before) != 1 else ''})</button></form>")
         named = core.named_lists()
         names = "<datalist id=listnames>" + "".join(f"<option value='{escape(nm)}'>" for nm, _ in named) + "</datalist>"
-        saved += names + (("<h2 id=lists>Saved lists</h2><div class=panel><ul class=list>" + "".join(
+        saved += names + ((f"<h2 id=lists>{icon('bookmark')}Saved lists</h2><div class=panel><ul class=list>" + "".join(
             f"<li><span><b>{escape(nm)}</b> <span class='muted small'>{k} line{'s' if k != 1 else ''}</span></span>"
             f"<span class=rowactions>"
             + "".join(f"<form method=post action='/lists/{act}{q(t)}' class=inline><input type=hidden name=name value='{escape(nm)}'>"
@@ -307,16 +336,16 @@ def create_app(core: App) -> FastAPI:
                                             ("delete", "Delete", "link")))
             + "</span></li>" for nm, k in named) + "</ul></div>") if named else "")
         recent = core.store.recent_results(12)
-        past = ("<h2 id=recent>Recent comparisons</h2><div class=panel><ul class=list>" + "".join(
-            f"<li><a href='/r/{escape(rid)}{q(t)}'>{escape(summary or 'Comparison')}</a>"
-            f"<span class=rowactions><span class='muted small'>{_local(when)}</span>"
-            + (f"<form method=post action='/r/{escape(rid)}/reorder{q(t)}' class=inline><button class='quiet small'>Buy again</button></form>"
+        past = (f"<h2 id=recent>{icon('history')}Recent comparisons</h2><div class=panel><ul class='list past'>" + "".join(
+            f"<li><span class=what><a href='/r/{escape(rid)}{q(t)}'>{escape(_split(summary)[1])}</a>"
+            f"<span class='muted small'>{escape(_split(summary)[0])}{_local(when)}</span></span><span class=num>{escape(_split(summary)[2])}</span><span class=do>"
+            + (f"<form method=post action='/r/{escape(rid)}/reorder{q(t)}' class=inline><button class='quiet small'>{icon('repeat-2')}Buy again</button></form>"
                if core.store.result_lines(rid) or rid in core.results else "") + "</span></li>" for rid, when, summary in recent)
                 + "</ul></div>") if recent else ""
         tab = lambda name, body: f"<section class=tab id=tab-{name}>{body}</section>"  # noqa: E731
         body = (TAB_FIRST + tab("shop", form) + tab("lists", saved) + tab("orders", panel.savings_html(core) + past)
                 + tab("prices", panel.watches_html(core, q(t)))
-                + tab("settings", panel.app_html(core, q(t)) + panel.shops_html(core, q(t)) + await areas_html(t)
+                + tab("settings", panel.app_html(core, q(t)) + rules_panel(t) + panel.shops_html(core, q(t)) + await areas_html(t)
                       + app_prices_html(t) + shops_html())
                 + FORM_SCRIPT + DRAFT_SCRIPT + TAB_SCRIPT.replace("__Q__", q(t)))
         return pwa.add_head(page("shopper", body, header), t, unseen=core.store.unseen())
@@ -374,16 +403,16 @@ def create_app(core: App) -> FastAPI:
         """Step 2: every line as editable fields, before any shop is searched."""
         n = len(requests)
         core.store.log("review", "", str(n))
-        header = (f"<span class=eyebrow>Nothing searched yet</span><h1>Check your list</h1>"
-                  f"<p>shopper read {n} line{'s' if n != 1 else ''} like this. Fix anything that is wrong, "
+        header = (f"<h1>Check your list</h1>"
+                  f"<p>Nothing searched yet. shopper read {n} line{'s' if n != 1 else ''} like this. Fix anything that is wrong, "
                   f"change quantities, or remove lines. Then compare.</p>{steps_html(2)}")
         form = (f"<form method=post action='/compare{q(t)}' class='panel plan'>"
                 f"{READING_RULES}<div id=rows>{''.join(item_row(entry_of(r)) for r in requests)}</div>{ROW_LISTS}{past_list()}"
-                f"<button type=button class=quiet id=addrow>Add another item</button>"
+                f"<button type=button class='quiet small' id=addrow>{icon('plus')}Add another item</button>"
                 f"<input type=hidden name=max_orders value={int(max_orders)}>"
                 + ("<input type=hidden name=exact value=1>" if exact else "")
-                + f"<div class=actions><button>Compare <span id=count>{n}</span> items</button>"
-                f"<button class=quiet formaction='/list/save{q(t)}'>Save as my list</button>"
+                + f"<div class=actions><button>{icon('search')}<span>Compare <span id=count>{n}</span> items</span></button>"
+                f"<button class=quiet formaction='/list/save{q(t)}'>{icon('list-checks')}Save as my list</button>"
                 f"<a class=back href='/{q(t)}'>Back</a></div></form>")
         return HTMLResponse(pwa.add_head(page("Check your list", form + FORM_SCRIPT + DRAFT_SCRIPT, header), t))
 
@@ -420,12 +449,16 @@ def create_app(core: App) -> FastAPI:
     async def household_list(action: str, items: str = Form(""), index: int = Form(-1), line: str | None = Form(None),
                              item: list[str] = Form([]), brand: list[str] = Form([]), kind: list[str] = Form([]),
                              amount: list[str] = Form([]), unit: list[str] = Form([]), pieces: list[str] = Form([]),
-                             qty: list[str] = Form([]), delta: str = Form("0"), t: str | None = Query(None)):
+                             qty: list[str] = Form([]), delta: str = Form("0"), rule: str = Form(""),
+                             t: str | None = Query(None)):
         check(t)
         if action == "add":
             core.add_to_list(await requests_from(items, _rows(item, brand, kind, amount, unit, pieces, qty)))
         elif action == "remove":
             core.remove_from_list(index, line)  # with the line text, a stale tab cannot remove another line
+        elif action == "rule":  # kept with the item's text, so a moved line still gets the right rule
+            if not line or not core.memory.set_rule(ItemRequest(line), rule):
+                raise HTTPException(status_code=400, detail="Choose one of the rules.")
         elif action == "clear":
             core.clear_list()
         elif action == "undo":
@@ -448,7 +481,7 @@ def create_app(core: App) -> FastAPI:
             raise HTTPException(status_code=404)
         if action in ("add", "save"):  # tells the page that the typed lines are safe in the list now
             return RedirectResponse(f"/{q(t)}{'&' if t else '?'}added=1#go-lists", status_code=303)
-        return RedirectResponse(f"/{q(t)}#{f'list-{index}' if action == 'qty' else 'go-lists'}", status_code=303)
+        return RedirectResponse(f"/{q(t)}#{f'list-{index}' if action in ('qty', 'rule') else 'go-lists'}", status_code=303)
 
     @api.get("/r/{rid}", response_class=HTMLResponse)
     async def result(rid: str, t: str | None = Query(None)):
@@ -458,6 +491,7 @@ def create_app(core: App) -> FastAPI:
         if html is None:
             raise HTTPException(status_code=404)
         if result is None:  # from history: its buttons would act on a comparison that is gone
+            html = re.sub(r"<style>.*?</style>", lambda _: f"<style>{CSS}</style>", html, count=1, flags=re.S)  # saved with an older look
             html = re.sub(r"<form method=post action='/r/[^']*'.*?</form>", "", html, flags=re.S)
             html = html.replace("<div class=notice></div>", "")  # the Undo notice lived inside its form
             html = re.sub(r"<details class='panel filters'.*?</details>", "", html, flags=re.S)
@@ -589,6 +623,13 @@ def create_app(core: App) -> FastAPI:
         gone(status)
         return RedirectResponse(f"/r/{rid}{q(t)}#line-{item}", status_code=303)
 
+    @api.post("/r/{rid}/rule")
+    async def line_rule(rid: str, item: int = Form(...), line: str = Form(""), rule: str = Form(""), t: str | None = Query(None)):
+        """What may replace this item; the plan changes at once, without a search."""
+        check(t)
+        gone(core.set_rule(rid, item, line, rule))
+        return RedirectResponse(f"/r/{rid}{q(t)}#line-{item}", status_code=303)
+
     @api.post("/r/{rid}/remove")
     async def line_remove(rid: str, item: int = Form(...), line: str = Form(""), t: str | None = Query(None)):
         check(t)
@@ -645,10 +686,10 @@ def create_app(core: App) -> FastAPI:
 
     @api.get("/offline", response_class=HTMLResponse)
     async def offline():
-        return page("shopper is offline", pwa.OFFLINE_BODY)
+        return page("shopper is offline", pwa.OFFLINE_BODY, "<h1>shopper is offline</h1>")
 
     @api.get("/icon-{size}.png")
-    async def icon(size: int):
+    async def app_icon(size: int):
         if size not in (192, 512):
             raise HTTPException(status_code=404)
         return Response(pwa.icon_png(size), media_type="image/png", headers={"Cache-Control": "max-age=604800"})
