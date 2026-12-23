@@ -233,14 +233,16 @@ async def test_typed_list_survives_a_reload_and_goes_after_the_result(live):
         page.on("pageerror", lambda e: errors.append(str(e)))
         await page.goto(f"{url}/?t=k")
         assert await page.is_hidden("#kept")
+        await page.click("text=Separate boxes")
         for i, name in enumerate(("Juhayna milk", "rice", "eggs")):
             if i == 2:
                 await page.click("#addrow")
             await page.locator("[name=item]").nth(i).fill(name)
         await page.locator(".itemrow .inc").first.click()
+        await page.wait_for_function("()=>document.querySelector('[name=brand]').value==='Juhayna'")  # the Item box filled the Brand box
         await page.reload()  # the phone dropped the page
         assert await page.is_visible("#kept")
-        assert [await x.input_value() for x in await page.locator("[name=item]").all()] == ["Juhayna milk", "rice", "eggs"]
+        assert [await x.input_value() for x in await page.locator("[name=item]").all()] == ["milk", "rice", "eggs"]
         assert await page.locator("[name=qty]").first.input_value() == "2"
         assert "2 × Juhayna milk" in await page.locator(".preview").first.inner_text()
         # A double tap on Compare searches once.

@@ -16,6 +16,8 @@ _UNIT_FACTORS = {
     "k": ("g", 1000),  # "Basmati Rice - 5K" on shelf names
     "pcs": ("pcs", 1), "pc": ("pcs", 1), "piece": ("pcs", 1), "pieces": ("pcs", 1),
     "sachets": ("pcs", 1), "rolls": ("pcs", 1), "eggs": ("pcs", 1),
+    "مل": ("ml", 1), "لتر": ("ml", 1000), "جم": ("g", 1), "جرام": ("g", 1), "كجم": ("g", 1000), "كيلو": ("g", 1000),
+    "قطعة": ("pcs", 1), "قطع": ("pcs", 1), "بيضة": ("pcs", 1), "بيضه": ("pcs", 1), "بيض": ("pcs", 1),
 }
 _UNIT_ALT = "|".join(sorted(map(re.escape, _UNIT_FACTORS), key=len, reverse=True))
 _NUM = r"\d+(?:[.,]\d+)?"
@@ -25,6 +27,9 @@ _MULTI = re.compile(rf"(\d+)\s*[x×*]\s*({_NUM})\s*({_UNIT_ALT})\b", re.I)
 # "1 Liter", "200ml", "1.5l"
 _SINGLE = re.compile(rf"({_NUM})\s*({_UNIT_ALT})\b", re.I)
 # "Pack of 6", "6 pack", "x6", "6 pcs" is handled as a unit
+# "100 tea bags", "550 sheets": a count, used only where no other size is written
+_COUNT = re.compile(r"\b(\d{1,4})\s*(tea\s*bags|teabags|bags|sheets|tablets|tabs|capsules|cubes|tissues|wipes|diapers|nappies|pants|pads)\b", re.I)
+_NAMES_ITEM = {"tissues", "wipes", "diapers", "nappies", "pants", "pads"}  # these words are the item too
 _PACK = re.compile(r"pack\s*of\s*(\d+)|(\d+)\s*-?\s*pack\b|\bx\s*(\d+)\b", re.I)
 
 
@@ -63,7 +68,8 @@ def parse_size(text: str) -> Size | None:
         return Size(_to_float(m.group(2)) * factor, unit, int(m.group(1)))
     m = _SINGLE.search(t)
     if not m:
-        return None
+        c = _COUNT.search(t)
+        return Size(float(c.group(1)), "pcs") if c and int(c.group(1)) > 1 else None
     unit, factor = _UNIT_FACTORS[m.group(2).lower()]
     amount = _to_float(m.group(1)) * factor
     pack = 1
@@ -78,4 +84,5 @@ def strip_sizes(text: str) -> str:
     t = _MULTI.sub(" ", text)
     t = _SINGLE.sub(" ", t)
     t = _PACK.sub(" ", t)
+    t = _COUNT.sub(lambda m: f" {m[2]} " if m[2].lower() in _NAMES_ITEM else " tea " if m[2].lower().startswith("tea") else " ", t)
     return re.sub(r"\s+", " ", t).strip()

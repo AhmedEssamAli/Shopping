@@ -1,0 +1,268 @@
+# The trunk of the item tree: aisle, then kind of item. One kind per line:
+#   name | other names | Arabic names (Arabic=English where it means something narrower than the kind)
+# "~" marks a kind that is often only a flavour or an ingredient ("chocolate" biscuits): any other kind in the line wins.
+# Brands, types and sizes are not here. They come from real shop listings (catalog.json, scripts/build_catalog.py).
+
+## Dairy and eggs
+milk | fresh milk, long life milk, uht milk | لبن, حليب, البان
+flavoured milk | chocolate milk, strawberry milk, banana milk, milkshake, flavored milk | لبن بالشوكولاتة=chocolate milk, لبن فراولة=strawberry milk, ميلك شيك=milkshake
+plant milk | coconut milk, barista coconut milk, almond milk, soy milk, oat milk, coconut drink, soya milk, almond drink, oat drink, soy drink, rice milk, coconut milk drink | لبن لوز=almond milk, لبن شوفان=oat milk, لبن صويا=soy milk
+milk powder | powder milk, powdered milk, dry milk | لبن بودرة, لبن بودره, حليب بودرة
+condensed milk | sweetened condensed milk, evaporated milk | لبن مكثف
+eggs | egg | بيض, بيضة
+yogurt | yoghurt, yogourt, zabadi, zabado | زبادي, زبادى
+greek yogurt | greek yoghurt, greek style yogurt, greek style yoghurt | زبادي يوناني, زبادى يونانى
+drinking yogurt | yogurt drink, yoghurt drink, drinking yoghurt, rayeb, laban, kefir, ayran, buttermilk | رايب=rayeb, لبن رايب=rayeb, زبادي شرب
+butter | unsalted butter, salted butter, butter block | زبدة, زبده
+ghee | samna, butter ghee, vegetable ghee | سمنة, سمنه, سمن
+cooking cream | whipping cream, fresh cream, whipped cream, heavy cream, dairy cream, kashta, eshta, sour cream, qishta, creme fraiche | كريمة طبخ, كريمة خفق=whipping cream, كريمة, قشطة=kashta, قشطه=kashta
+labneh | labnah, labaneh | لبنة, لبنه
+~cheese | - | جبنة, جبنه, جبن
+feta cheese | feta, istanbolly, istanbolli, istanboli, istanbuli, istanboly, barameely, white cheese, domiati, domiatti, domyati, tallaga, talaga, thallaga, bramily, baramili | جبنة فيتا, جبنه فيتا, فيتا, جبنة بيضاء=white cheese, جبنه بيضا=white cheese, اسطنبولي=istanbolly cheese, اسطنبولى=istanbolly cheese, براميلي=barameely cheese, جبنة براميلي=barameely cheese, تلاجة=tallaga cheese
+mozzarella | mozzarella cheese, burrata | موتزاريلا, جبنة موتزاريلا, موزاريلا, موتزريلا
+cheddar | cheddar cheese | شيدر, جبنة شيدر, جبنه شيدر
+gouda | gouda cheese, edam, edam cheese, emmental, emmenthal, emmental cheese, gruyere | جودة=gouda cheese, جودا=gouda cheese, جبنة جودة, فلمنك=edam cheese, جبنة فلمنك=edam cheese, ايمنتال=emmental cheese
+roumy cheese | roumy, romy, romy cheese, ras cheese, roomy cheese, rumi cheese | جبنة رومي, جبنه رومي, جبنة رومى, رومي
+halloumi | halloumi cheese, haloumi, hallomi, halomi | حلومي, جبنة حلومي, حلومى
+parmesan | parmesan cheese, parmigiano, parmigiano reggiano, grana padano, pecorino | بارميزان, جبنة بارميزان, بارميجان
+cream cheese | spread cheese, cheese spread, spreadable cheese, triangle cheese, cheese triangles, triangles cheese, processed cheese, cream cheese spread, cheese portions | جبنة كريمي, جبنه كريمي, جبنة مثلثات=triangle cheese, جبنه مثلثات=triangle cheese, جبنة مطبوخة
+cheese slices | slices cheese, sliced cheese, burger slices, burger cheese, toast slices, cheese singles | جبنة شرائح, شرائح جبنة
+cottage cheese | areesh, areesh cheese, karish, karish cheese, quraish, kareish, ricotta, mascarpone | جبنة قريش, جبنه قريش, قريش=cottage cheese, ريكوتا=ricotta, ماسكربوني=mascarpone
+brie | camembert, brie cheese, camembert cheese, goat cheese, blue cheese, roquefort, gorgonzola | جبنة بري, جبنة ريكفورد
+
+## Rice, pasta and grains
+rice | - | ارز, رز, أرز
+pasta | spaghetti, penne, macaroni, fusilli, vermicelli, lasagna, lasagne, farfalle, tagliatelle, fettuccine, linguine, elbow, rigatoni, orzo, shells, gnocchi, noodle nests | مكرونة, مكرونه, معكرونة, اسباجتي=spaghetti, سباجيتي=spaghetti, شعرية=vermicelli, شعريه=vermicelli, لازانيا=lasagna, بنه=penne
+noodles | instant noodles, noodle, ramen, indomie | نودلز, اندومي=indomie, اندومى=indomie
+flour | all purpose flour, wheat flour, corn flour, cornflour, corn starch, starch, cornstarch | دقيق, نشا=corn starch
+breadcrumbs | bread crumbs, breadcrumb, panko, crumbs | بقسماط مطحون, بقسماط ناعم
+oats | oat, rolled oats, oatmeal, porridge, oat bran, bran | شوفان
+breakfast cereal | cereal, cereals, corn flakes, cornflakes, corn flake, muesli, granola, choco pops, cheerios, cornflex | كورن فليكس=corn flakes, حبوب افطار, جرانولا=granola
+quinoa | - | كينوا
+bulgur | burghul, freekeh, frik, freek, couscous, semolina, wheat, barley, freekah | برغل, فريك=freekeh, كسكسي=couscous, كسكسى=couscous, سميد=semolina, قمح=wheat, شعير=barley
+lentils | yellow lentils, brown lentils, red lentils | عدس
+beans | white beans, kidney beans, red beans, fava beans, foul, fava, fava bean, black beans, black eyed beans, black eyed peas, foul medames, broad beans, baked beans, lupin | فول=fava beans, فاصوليا=white beans, لوبيا=black eyed beans, فول مدمس=foul medames, فاصوليا بيضاء=white beans, ترمس=lupin
+chickpeas | chick peas, chickpea, hommos chickpeas | حمص, حمص حب
+popcorn | pop corn, corn kernels | فشار, ذرة فشار
+
+## Oil, sauces and spices
+olive oil | extra virgin olive oil, virgin olive oil | زيت زيتون
+cooking oil | oil, sunflower oil, corn oil, frying oil, vegetable oil, canola oil, soybean oil, sesame oil, coconut oil, mixed oil, blended oil, cooking spray | زيت, زيت عباد=sunflower oil, زيت ذرة=corn oil, زيت ذره=corn oil, زيت عباد الشمس=sunflower oil, زيت قلي=frying oil, زيت خليط=mixed oil
+vinegar | balsamic, balsamic vinegar, apple cider vinegar, white vinegar, rice vinegar | خل, خل تفاح=apple cider vinegar
+~tomato paste | tomato sauce, tomato puree, passata, chopped tomatoes, peeled tomatoes, tomato pulp, diced tomatoes, tomato juice | صلصة, صلصه, صلصة طماطم, معجون طماطم=tomato paste
+pasta sauce | pizza sauce, alfredo sauce, bolognese, bolognese sauce, arrabbiata, pesto, pesto sauce, basilico | صوص مكرونة, صوص بيتزا=pizza sauce
+~ketchup | tomato ketchup, catsup | كاتشب, كاتشاب
+mayonnaise | mayo, light mayonnaise, mayonaise | مايونيز
+~mustard | dijon mustard, mustard sauce | مسطردة, مسطرده, مستردة
+~hot sauce | chili sauce, chilli sauce, sriracha, tabasco, sweet chili sauce, pepper sauce, shatta | صوص حار, شطة=hot sauce, شطه
+sauce | soy sauce, bbq sauce, barbecue sauce, ranch, ranch sauce, dressing, salad dressing, dip, teriyaki, worcestershire, oyster sauce, salsa, garlic sauce, tkemali, gravy, marinade, caesar | صوص, صويا صوص=soy sauce, صوص باربكيو=bbq sauce
+tahini | tahina, tehina, tahine | طحينة, طحينه
+molasses | black honey, treacle, pomegranate molasses | عسل اسود=black honey, عسل أسود=black honey, دبس رمان=pomegranate molasses
+stock cubes | stock cube, chicken stock, beef stock, bouillon, bouillon cubes, broth, stock, vegetable stock | مرقة, مرقه, مكعبات مرقة, ماجي مرقة
+soup | instant soup, soups | شوربة, شوربه
+salt | sea salt, table salt, himalayan salt, iodized salt | ملح
+~pepper | black pepper, white pepper, peppercorn | فلفل اسود, فلفل أسود
+spices | spice, seasoning, cumin, paprika, turmeric, cinnamon, curry, coriander, cardamom, cloves, nutmeg, oregano, sumac, bay leaves, rosemary dried, spice mix, garlic powder, onion powder, seven spices, curry powder, zaatar, thyme, chili powder, chili flakes, ginger powder, allspice, fennel, anise, dukkah, sesame, sesame seeds, nigella, black seed | بهارات, توابل, كمون=cumin, بابريكا=paprika, كركم=turmeric, قرفة=cinnamon, قرفه=cinnamon, كزبرة ناشفة=coriander powder, هيل=cardamom, حبهان=cardamom, سماق=sumac, زعتر=zaatar, سمسم=sesame, كاري=curry, دقة=dukkah, بهار=spices
+baking powder | baking soda, yeast, vanilla powder, vanilla sugar, vanilla extract, bicarbonate, instant yeast, vanillin | بيكنج بودر, خميرة=yeast, خميره=yeast, بيكربونات=baking soda
+baking mix | cake mix, pancake mix, brownie mix, basbousa mix, muffin mix, pizza mix, custard, custard powder, creme caramel, creme chantilly, chantilly, whipping cream powder, pudding, pudding mix, jelly powder, jello, pancake, konafa mix, om ali mix, mahalabia | خليط كيك=cake mix, كاسترد=custard, كريم كراميل=creme caramel, كريم شانتيه=creme chantilly, جيلي=jelly powder, جيلى=jelly powder, بودينج=pudding, مهلبية=mahalabia, بان كيك=pancake mix
+sugar | brown sugar, icing sugar, powdered sugar, white sugar, cane sugar, caster sugar, sugar cubes, sugar sticks | سكر, سكر بني=brown sugar
+sweetener | stevia, sweeteners, sucralose, erythritol | محلي, سكر دايت, ستيفيا=stevia
+olives | olive, green olives, black olives, kalamata, sliced olives | زيتون
+pickles | pickle, pickled cucumber, pickled, gherkins, capers, pickled lemon, jalapeno, torshi, turnip pickle | مخلل, طرشي, طرشى, خيار مخلل=pickled cucumber
+
+## Cans and jars
+tuna | tuna chunks, tuna solid, tuna flakes, shredded tuna, light tuna | تونة, تونه
+sardines | sardine, mackerel, anchovies, anchovy, canned salmon, herring canned | سردين, ماكريل=mackerel, انشوجة=anchovies
+luncheon | luncheon meat, corned beef, canned beef, spam | لانشون, بلوبيف=corned beef
+canned corn | sweet corn, sweetcorn, corn, whole kernel corn | ذرة, ذره, ذرة حلوة, درة
+canned mushroom | mushroom slices, sliced mushroom, whole mushroom | مشروم, عيش غراب, مشروم معلب
+canned fruit | pineapple slices, fruit cocktail, peach halves, pineapple chunks | اناناس معلب=pineapple slices, كوكتيل فواكه=fruit cocktail
+hummus | hommos, hummus dip, baba ghanoush, moutabal, hommos tahina, muhammara | حمص بالطحينة, بابا غنوج=baba ghanoush
+~honey | bee honey, clover honey, mountain honey, citrus honey, honeycomb | عسل, عسل نحل, عسل ابيض
+~jam | marmalade, fruit spread, strawberry jam, apricot jam, fig jam, preserve | مربى, مربي, مربة
+~peanut butter | almond butter, pistachio butter, cashew butter, pistachio spread, nut butter, hazelnut butter | زبدة فول سوداني, زبدة الفول السوداني
+chocolate spread | hazelnut spread, cocoa spread, nutella, chocolate cream, lotus spread, biscuit spread, caramel spread, dulce de leche | نوتيلا=nutella, شوكولاتة سبريد, كريمة شوكولاتة
+halawa | halva, halwa, tahini halva, halaweh | حلاوة, حلاوه, حلاوة طحينية
+
+## Hot drinks
+tea | black tea, tea bags, loose tea, dust tea, earl grey, english breakfast | شاي, شاى
+green tea | matcha | شاي اخضر, شاي أخضر
+herbal tea | herbal infusion, chamomile, chamomile tea, peppermint tea, hibiscus, karkadeh, anise tea, mint tea, ginger tea, herbs tea, infusion, fennel tea, herbal, hibiscus tea, slimming tea, fruit tea | اعشاب, أعشاب, كركديه=hibiscus, ينسون=anise tea, بابونج=chamomile, نعناع شاي
+instant coffee | nescafe, soluble coffee, instant, freeze dried coffee | نسكافيه=nescafe, نسكافية=nescafe, قهوة فورية, قهوه سريعة
+coffee mix | 3in1, 3 in 1, 2in1 coffee, 2 in 1 coffee, cappuccino, latte, coffee creamer sachets, hot chocolate coffee, instant cappuccino, mocha, flavoured coffee mix | قهوة 3 في 1, كابتشينو=cappuccino, لاتيه=latte
+~turkish coffee | ground turkish coffee, coffee turkish | بن, قهوة تركي, قهوه تركي, بن محوج
+~coffee | ground coffee, filter coffee, espresso, coffee beans, whole beans coffee, roasted coffee, french coffee, coffee powder, espresso beans | قهوة, قهوه, بن مطحون=ground coffee, اسبريسو=espresso
+coffee capsules | capsules, nespresso capsules, coffee pods, pods, dolce gusto, coffee capsule | كبسولات قهوة, كبسولات
+hot chocolate | cocoa powder, cocoa, chocolate drink powder, chocolate powder, sahlab, malted drink | كاكاو=cocoa powder, سحلب=sahlab, هوت شوكليت
+coffee creamer | creamer, coffee whitener, whitener, coffee mate | مبيض قهوة, كوفي ميت=coffee mate, كريمر
+
+## Cold drinks
+water | mineral water, drinking water, natural water, still water, bottled water, spring water | مياه, ميه, مية, ماء, مياه معدنية
+sparkling water | soda water, tonic water, club soda, tonic, flavored water, flavoured water | مياه غازية بدون سكر, مياه فوارة, صودا=soda water
+soft drink | soft drinks, soda, cola, carbonated drink, pepsi, coca cola, coke, 7up, sprite, fanta, mirinda, ginger ale, carbonated soft drink, carbonated beverage | بيبسي=pepsi, بيبسى=pepsi, كوكاكولا=coca cola, كولا=cola, كوكا كولا=coca cola, سبرايت=sprite, فانتا=fanta, سفن اب=7up, مشروب غازي, حاجة ساقعة, ميرندا=mirinda
+juice | nectar, fruit drink, juice drink, lemonade, orange juice, mango juice, apple juice, guava juice, fresh juice, fruit juice, smoothie, cocktail juice, still drink, juice nectar | عصير, عصاير, عصير برتقال=orange juice, عصير مانجو=mango juice
+malt drink | malt beverage, malt, birell, fayrouz, non alcoholic beer, non alcoholic malt, barbican, moussy | بيريل=birell, فيروز=fayrouz, شعير مشروب
+energy drink | energy drinks, sports drink, red bull, isotonic, electrolyte drink, vitamin drink, monster energy | مشروب طاقة, ريد بول=red bull, مشروب طاقه
+iced coffee | cold coffee, iced latte, cold brew, ready to drink coffee, frappe, coffee drink, iced cappuccino | قهوة مثلجة, ايس كوفي
+iced tea | ice tea, peach tea | شاي مثلج, ايس تي
+syrup | syrups, concentrated juice, squash, powder drink, instant drink, drink powder, juice powder, tang, vimto, maple syrup, sharbat, coffee syrup, chocolate syrup, caramel syrup, topping | شراب, شربات, تانج=tang, فيمتو=vimto, عصير بودرة
+ice | ice cubes, ice bag, crushed ice | ثلج, تلج
+
+## Snacks and sweets
+chips | potato chips, crisps, corn chips, tortilla chips, nachos, chipsy, puffs, corn puffs, tortilla, potato sticks, snack chips, corn snacks, kettle chips, doritos, lays | شيبسي=chipsy, شيبسى=chipsy, بطاطس شيبسي=potato chips, شيبس, دوريتوس=doritos
+crackers | cracker, salted crackers, pretzels, pretzel, cream crackers, crispbread, bread sticks, breadsticks, grissini, bake rolls, rusk, rusks, crackers biscuits, thins, melba toast, bread chips, snack mix, bake stix | كراكرز, مملحات, بقسماط=rusk, بريتزل, باتيه مملح, بيك رولز=bake rolls
+rice cakes | rice cake, corn cakes, rice crackers, rice cracker, corn cake, oat cake | رايس كيك, كعك الارز
+biscuits | biscuit, cookies, cookie, digestive, digestives, digestive biscuits, sandwich biscuits, petit beurre, tea biscuits, shortbread, oreo, lotus biscoff, marie biscuits | بسكويت, كوكيز, بسكوت
+wafer | wafers, waffer, wafer rolls, wafer sticks, waffle, waffles, wafer bar, stroopwafel | ويفر, وافر, وافل=waffle
+~chocolate | milk chocolate, dark chocolate, white chocolate, chocolate bar, chocolate bars, chocolate tablet, chocolate box, pralines, truffles, chocolate chips, cooking chocolate, chocolate coated, chocolate eggs, chocolates | شوكولاتة, شوكولاته, شيكولاتة, شوكولا
+candy | candies, gummies, gummy, jelly beans, lollipop, lollipops, toffee, toffees, marshmallow, marshmallows, jelly candy, sweets, chewy candy, lozenges, licorice, bonbon, jellies, caramels, soft candy, hard candy | حلوى, كاندي, جيلي كولا, بونبون, مصاصة=lollipop, مارشميلو=marshmallow
+gum | chewing gum, bubble gum, gums | لبان, علكة
+protein bar | protein bars, energy bar, granola bar, cereal bar, snack bar, date bar, cereal bars, granola bars, fruit bar, oat bar, nut bar, energy balls, protein balls, bar | بروتين بار, جرانولا بار=granola bar
+protein powder | whey protein, whey, protein shake, protein drink, creatine, mass gainer, collagen powder | بروتين, واي بروتين
+cake | cakes, cupcake, cupcakes, muffin, muffins, swiss roll, brownie, brownies, cheesecake, donut, donuts, doughnut, tart, tarts, eclair, macarons, macaron, tiramisu, croissant cake, pound cake, cake bar, fondant, mille feuille, cake rolls, pie, molten cake, profiterole | كيك, كيكة, كب كيك=cupcake, تورتة, دونتس=donuts, براونيز=brownies, جاتوه, تشيز كيك=cheesecake
+oriental sweets | baklava, baklawa, kunafa, konafa, basbousa, maamoul, kahk, petit four, petit fours, ghorayeba, qatayef, katayef, turkish delight, malban, mochi, sweets box, halawet el moulid, mamoul, goulash dough, luqaimat, zalabia, dessert | كنافة=kunafa, كنافه=kunafa, بسبوسة=basbousa, بقلاوة=baklava, كحك=kahk, معمول=maamoul, بيتي فور=petit four, غريبة=ghorayeba, قطايف=qatayef, ملبن=malban, حلويات شرقية, حلاوة المولد
+ice cream | ice cream tub, ice cream cone, ice cream bar, gelato, sorbet, frozen yogurt, popsicle, ice cream stick, ice pop, ice lolly, ice cream sandwich, magnum | ايس كريم, آيس كريم, جيلاتي
+dates | date, medjool, medjool dates, majdool, ajwa, sukkari, date paste | بلح, تمر, عجوة, تمر مجدول
+~nuts | mixed nuts, almonds, cashew, cashews, pistachio, pistachios, walnut, walnuts, hazelnut, hazelnuts, peanuts, peanut, pecans, pecan, macadamia, almond, pine nuts, nut mix, brazil nuts, trail mix | مكسرات, لوز=almonds, كاجو=cashew, فستق=pistachio, عين جمل=walnuts, بندق=hazelnuts, فول سوداني=peanuts, سوداني=peanuts
+seeds | sunflower seeds, pumpkin seeds, chia seeds, chia, flaxseed, flax seeds, watermelon seeds, linseed, flax, super seeds | لب=sunflower seeds, لب سوري, لب ابيض=pumpkin seeds, بذور شيا=chia seeds, لب سوبر=super seeds
+~dried fruit | raisins, raisin, dried apricots, dried apricot, dried figs, prunes, apricot paste, dried cranberries, cranberries, qamar el din, desiccated coconut, dried mango, dried fruits, dried fig, dried plums | زبيب=raisins, قراصيا=prunes, مشمشية=dried apricots, تين مجفف=dried figs, قمر الدين=qamar el din, جوز هند=desiccated coconut, ياميش
+
+## Bread and bakery
+bread | baladi bread, shami bread, pita, pita bread, sourdough, baguette, ciabatta, focaccia, brown bread, pide, bread loaf, loaf, lavash, brioche, bread roll, bread rolls, naan, flatbread, saj, shrak, rye bread, bagel, bagels, bread fino, fino, fino bread | عيش, خبز, عيش بلدي=baladi bread, عيش بلدى=baladi bread, عيش شامي=shami bread, عيش فينو=fino bread, فينو=fino bread, خبز بلدي=baladi bread
+toast | white toast, brown toast, toast bread, bread toast, sandwich bread, toast loaf | توست, عيش توست
+buns | burger buns, burger bun, hot dog buns, hotdog buns, kaiser, burger bread, bun, hot dog bread, slider buns, milk buns | عيش برجر=burger buns, عيش كيزر=kaiser, كايزر=kaiser, عيش هوت دوج=hot dog buns
+tortilla wraps | tortilla bread, wraps, wrap bread, flour tortilla, tortilla wrap, corn tortilla | خبز تورتيلا, تورتيلا
+croissant | croissants, pate, danish, pain au chocolat, puff pastry baked, molto, pastry, pastries, mini croissant, cinnamon roll, cinnamon rolls, feteer, manakish, fatayer, pizza bread, savory pastry, patisserie | كرواسون, باتيه=pate, فطير=feteer, مولتو=molto, معجنات
+
+## Meat, chicken and fish
+minced beef | minced meat, ground beef, beef mince, mince, minced beef meat, ground meat, minced, minced veal | لحمة مفرومة, لحمه مفرومه, مفروم, لحم مفروم
+beef | veal, steak, steaks, beef cubes, beef fillet, entrecote, ribeye, rib eye, sirloin, tenderloin, beef shank, shank, beef steak, escalope, striploin, rump, picanha, tbone, t bone, brisket, chuck, meat, meat cubes, beef slices, topside, beef ribs, oxtail, beef roast, short ribs, osso buco, silverside, tomahawk, flank, wagyu, angus | لحمة, لحمه, لحم, لحم بقري, لحمة كندوز, بتلو=veal, استيك=steak, ستيك=steak, انتركوت=entrecote, فلتو, بوفتيك=beef steak
+lamb | mutton, lamb chops, lamb leg, lamb shoulder, lamb rack, lamb shank, lamb cubes | ضاني, ضانى, لحم ضاني, خروف
+liver | beef liver, chicken liver, kidney, offal, tripe, mombar, chicken livers, veal liver, giblets, kawareh, brain, trotters | كبدة, كبده, كبد فراخ=chicken liver, ممبار=mombar, كوارع=kawareh, كلاوي
+chicken | whole chicken, chicken breast, chicken breasts, chicken fillet, chicken thighs, chicken wings, chicken legs, drumsticks, chicken drumsticks, chicken pane, chicken shish, chicken cubes, chicken panne, chicken thigh, chicken leg, chicken strips fresh, chicken quarters, chicken mince, chicken breast fillet, chicken shawerma, poultry, chicken escalope, chicken tenderloin | فراخ, دجاج, فرخة, صدور فراخ=chicken breast, اوراك=chicken thighs, وراك فراخ=chicken thighs, بانيه=chicken pane, جناح فراخ=chicken wings, فيليه فراخ=chicken fillet, اجنحة=chicken wings, شيش طاووق=chicken shish, دبابيس=chicken drumsticks
+turkey | turkey breast fresh, whole turkey, turkey drumstick, turkey fillet | ديك رومي, رومي ديك
+duck | ducks, quail, pigeon, rabbit meat, goose, whole duck, squab, rabbit | بط, بطة, حمام=pigeon, سمان=quail, ارانب=rabbit, وز
+fish | fish fillet, basa, tilapia, bolti, salmon, sea bass, seabass, sea bream, denise, mullet, bouri, cod, grouper, sole fish, smoked salmon, salmon fillet, basa fillet, tuna steak, fillet fish, trout, barramundi, wakar, loot, sole fillet, hamour, white fish, fish filet | سمك, سمكة, بلطي=tilapia, بلطى=tilapia, بوري=mullet, بورى=mullet, سلمون=salmon, فيليه سمك=fish fillet, باسا=basa fillet, قاروص=sea bass, دنيس=sea bream, وقار=grouper, سالمون مدخن=smoked salmon
+shrimp | shrimps, prawns, prawn, jumbo shrimp, shrimps peeled | جمبري, جمبرى, روبيان
+seafood | calamari, crab, squid, mussels, octopus, lobster, clams, seafood mix, crab sticks, scallops, surimi, oysters, cuttlefish, caviar | سي فود, كاليماري=calamari, سبيط=calamari, كابوريا=crab, كابوريا سمك
+smoked fish | renga, herring, feseekh, fesikh, smoked herring, fesekh, melouha, ringa | رنجة=renga, رنجه=renga, فسيخ=feseekh, ملوحة
+sausages | sausage, sausages beef, hot dog, hotdog, hot dogs, frankfurter, sogok, chicken hot dog, oriental sausages, sujuk, sogo, frankfurters, chicken frankfurter, sogouk | سجق, هوت دوج=hot dog, سوسيس, سدق
+burger | burgers, beef burger, chicken burger, burger patties, beef burgers, chicken burgers | برجر, بيف برجر, همبورجر
+kofta | kofta fingers, meatballs, kebab, kebabs, kofte, kebab halla, rice kofta, beef kofta, shawarma, shawerma, hawawshi, meat balls, hawawshy, shish tawook, tarb | كفتة, كفته, كباب=kebab, حواوشي=hawawshi, شاورما=shawerma, طرب=tarb
+cold cuts | salami, pastrami, smoked turkey, turkey breast, mortadella, roast beef, pepperoni, bresaola, ham, basterma, bastirma, bacon, beef bacon, smoked beef, smoked chicken breast, turkey slices, luncheon slices, chorizo, prosciutto, turkey bacon, turkey ham, roasted turkey, cooked turkey, chicken roll | سلامي=salami, بسطرمة=basterma, بسطرمه=basterma, تركي مدخن=smoked turkey, روزبيف=roast beef, بيبروني=pepperoni, مرتديلا=mortadella, باسترامي=pastrami, بيكون=bacon
+nuggets | chicken nuggets, chicken strips, strips, crispy chicken, breaded chicken, chicken fingers, zinger, crispy strips, chicken popcorn, cordon bleu, chicken pops, fish fingers, chicken tenders, tenders, breaded shrimp, fish finger, chicken kiev | ناجتس, ناجتس فراخ, استربس=chicken strips, كوردون بلو=cordon bleu, فيش فينجر=fish fingers, زنجر=zinger
+
+## Frozen
+frozen fries | french fries, fries, potato wedges, wedges, hash brown, hash browns, potato fries, potatoes fries, sweet potato fries, frozen potatoes, crinkle fries | بطاطس مجمدة, بطاطس نصف مقلية, بطاطس محمرة
+frozen vegetables | frozen peas, mixed vegetables, peas and carrots, frozen okra, frozen spinach, frozen molokhia, frozen mixed vegetables, peas, green peas, artichoke hearts, frozen artichoke, frozen green beans, vegetables mix, frozen broccoli | خضار مشكل, بسلة=green peas, بسله=green peas, بسلة بالجزر=peas and carrots, بسلة مجمدة=frozen peas, خضار مجمد, بامية مجمدة=frozen okra, خرشوف=artichoke hearts
+~frozen fruit | frozen strawberry, frozen mango, frozen berries, frozen strawberries, mixed berries | فراولة مجمدة=frozen strawberry, فواكه مجمدة, مانجو مجمد=frozen mango
+pizza | frozen pizza, mini pizza, pizza dough | بيتزا
+samosa | sambousek, spring rolls, sambosa, spring roll, sambousak, sambosak, borek, dumplings, gyoza, samosas, kobeba, kibbeh, kobba, kebbeh, kobeiba, falafel, taameya | سمبوسك, سمبوسة, سمبوسه, كبيبة=kobeba, كبيبه=kobeba, طعمية=falafel, فلافل=falafel
+puff pastry | phyllo, goulash, phyllo dough, filo, kunafa dough, pastry sheets, pastry dough, samosa sheets, pate dough, kataifi, dough | جلاش=goulash, عجينة بف باستري, رقائق جلاش=goulash, عجينة, بف باستري
+ready meal | ready meals, meal, meals, pasta bake, macaroni bechamel, sandwich, sandwiches, salad, salads, sushi, moussaka, mahshi, stuffed vine leaves, lunch box, vine leaves, bowl, biryani, roll sushi, nigiri, maki, wrap, platter, caesar salad, koshary | وجبة, وجبه, سندوتش, ساندوتش, سلطة=salad, سلطه=salad, سوشي=sushi, محشي=mahshi, ورق عنب=vine leaves, كشري=koshary
+
+## Fruit and vegetables
+~apple | apples, red apple, green apple | تفاح
+~banana | bananas | موز
+~orange | oranges, navel orange, juicing orange | برتقال
+~mandarin | mandarins, tangerine, clementine, clementines, tangerines | يوسفي, يوسفى, يوسف افندي
+~lemon | lemons, lime, limes | ليمون, لمون
+~mango | mangoes, mangos | مانجو, مانجا, مانجة
+~strawberry | strawberries | فراولة, فراوله
+~grapes | grape | عنب
+~berries | blueberries, blueberry, raspberry, raspberries, blackberries, blackberry, cranberry, berry, cherry, cherries, mulberry | توت, بلو بيري=blueberries, كرز=cherries, توت ازرق=blueberries
+~watermelon | melon, cantaloupe, melons | بطيخ, كنتالوب=cantaloupe, شمام=melon
+~peach | peaches, nectarine, apricot, apricots, plum, plums, nectarines | خوخ, مشمش=apricots, برقوق=plums
+~pear | pears | كمثرى, كمثري
+~guava | - | جوافة, جوافه
+~pomegranate | - | رمان
+~pineapple | - | اناناس, أناناس
+~kiwi | - | كيوي, كيوى
+~avocado | avocados | افوكادو, أفوكادو
+~fig | figs, prickly pear | تين, تين شوكي
+~coconut | - | جوز الهند
+~fruit | fruits, papaya, passion fruit, dragon fruit, fruit mix, fruit salad, persimmon, lychee, loquat, grapefruit, pomelo, quince, sweetie, kaka | فاكهة, فواكه, باباظ=papaya, كاكا=persimmon, جريب فروت=grapefruit, سلطة فواكه
+~tomato | tomatoes, cherry tomatoes, cherry tomato | طماطم, قوطة
+~potatoes | potato, sweet potato, sweet potatoes, baby potatoes | بطاطس, بطاطا=sweet potato, بطاطس طازجة
+~onion | onions, red onion, white onion, spring onion, golden onion, shallot | بصل, بصل احمر=red onion, بصل اخضر=spring onion
+~garlic | - | توم, ثوم
+~cucumber | cucumbers | خيار
+~carrot | carrots, baby carrots | جزر
+~capsicum | bell pepper, bell peppers, sweet pepper, green pepper, red pepper, green peppers, chili pepper, chili peppers, colored pepper, colored peppers | فلفل, فلفل الوان=colored peppers, فلفل رومي, فلفل اخضر=green pepper
+~eggplant | eggplants, aubergine, eggplant roman | باذنجان, بتنجان
+~zucchini | courgette, zucchinis, squash vegetable | كوسة, كوسه
+~lettuce | iceberg, romaine, kale, rocket, arugula, iceberg lettuce, salad mix, lolla rossa, lettuces, mixed salad leaves | خس, كابوتشا, جرجير=arugula
+~cabbage | red cabbage, cauliflower, broccoli, brussels sprouts, white cabbage | كرنب, قرنبيط=cauliflower, بروكلي=broccoli
+~spinach | swiss chard | سبانخ
+~molokhia | molokhiya, mulukhiyah, molokheya | ملوخية, ملوخيه
+~okra | - | بامية, باميه
+~mushroom | mushrooms, portobello, shiitake | مشروم طازج
+~green beans | french beans, string beans | فاصوليا خضراء
+~herbs | parsley, dill, mint, basil, cilantro, rosemary, fresh coriander, green coriander, fresh thyme, lemongrass, coriander leaves, mint leaves | بقدونس=parsley, شبت=dill, نعناع=mint, ريحان=basil, كزبرة=coriander, كزبره=coriander, كزبرة خضراء=coriander, روزماري=rosemary
+~vegetables | vegetable, beetroot, radish, celery, asparagus, artichoke, leek, turnip, pumpkin, corn cob, ginger, fennel bulb, taro, bok choy, beet, corn on the cob, fresh ginger, sprouts | خضار, خضروات, بنجر=beetroot, فجل=radish, كرفس=celery, خرشوف طازج, قلقاس=taro, قرع=pumpkin, زنجبيل=ginger, لفت=turnip
+
+## Cleaning and laundry
+laundry detergent | detergent, washing powder, laundry powder, powder detergent, liquid detergent, laundry gel, gel detergent, laundry liquid, automatic detergent, detergent powder, laundry capsules, laundry pods, washing gel, detergent gel, detergent liquid, automatic powder, automatic gel, washing liquid, laundry detergent gel, laundry detergent powder, black detergent | مسحوق غسيل, مسحوق, جل غسيل=laundry gel, منظف ملابس, برسيل=persil, اريال=ariel, بودرة غسيل=washing powder, صابون غسيل
+fabric softener | softener, fabric conditioner, laundry scent booster, scent beads | منعم اقمشة, منعم أقمشة, منعم ملابس, داوني=downy
+stain remover | bleach, clothes bleach, color bleach, whitener laundry, chlorine, colour bleach, clorox bleach, vanish, chlorine bleach, starch spray, ironing spray, color catcher, laundry sanitizer | كلور=chlorine bleach, مزيل بقع, كلوروكس=clorox bleach, مبيض ملابس, فانيش=vanish
+dishwashing liquid | dish soap, dishwashing, dish liquid, dish washing liquid, washing up liquid, dish wash, dishwash, dishwashing soap, dishwasher liquid soap, dish washing, dishwashing detergent | صابون مواعين, سائل مواعين, صابون اطباق, صابون سائل مواعين, فيري=fairy, بريل=pril
+dishwasher tablets | dishwasher tabs, dishwasher, dishwasher salt, rinse aid, dishwasher powder, dishwasher capsules, dishwasher pods, dishwasher gel, dishwasher detergent, dishwasher cleaner, dishwasher tablet | اقراص غسالة اطباق, غسالة اطباق, ملح غسالة اطباق=dishwasher salt
+floor cleaner | floor polish, floor cleaning, floor freshener, floor wipes | منظف ارضيات, منظف أرضيات, معطر ارضيات
+toilet cleaner | toilet block, toilet blocks, bathroom cleaner, toilet gel, limescale remover, toilet freshener, toilet rim block, toilet liquid, rim block, toilet cleaning | منظف حمام, منظف تواليت, هاربيك=harpic
+glass cleaner | window cleaner, windex, glass cleaning | منظف زجاج, ملمع زجاج
+cleaner | disinfectant, all purpose cleaner, multipurpose cleaner, multi purpose cleaner, surface cleaner, kitchen cleaner, multi surface cleaner, antiseptic, degreaser, cleaning wipes, drain opener, disinfectant spray, antiseptic liquid, oven cleaner, surface wipes, cleaner spray, disinfectant wipes, disinfecting wipes, carpet cleaner, steel cleaner, drain cleaner, furniture polish, wood polish, cleaning spray, cleaner cream, descaler, cleaning liquid, antibacterial wipes, general cleaner, dust remover, polish | منظف, مطهر, ديتول=dettol, مزيل دهون, سائل تنظيف, ملمع خشب
+air freshener | air fresheners, freshener, freshener spray, freshmatic, reed diffuser, car freshener, air freshner, freshmatic refill, plug in, incense, bakhoor, fragrance diffuser, automatic spray refill, room spray | معطر جو, معطر, بخور=incense, فريش ماتيك
+insecticide | insect killer, insect spray, mosquito, mosquito repellent, cockroach killer, insect repellent, mosquito killer, mosquito liquid, roach killer, crawling insect killer, flying insect killer, ant killer, moth balls, bug spray | مبيد حشري, مبيد حشرات, بيروسول=pyrosol, ريد=raid, طارد ناموس
+sponge | sponges, scourer, scouring pad, cleaning cloth, microfiber cloth, microfiber, cleaning towel, cloth, steel wool, scrubber, dish sponge, wire sponge, scrub, cleaning cloths, magic eraser | اسفنج, إسفنج, سلك مواعين=steel wool, ليف مواعين, فوطة تنظيف, سفنج
+mop | broom, dustpan, bucket, squeegee, floor cloth, floor mop, mop refill, spray mop, toilet brush, brush cleaning, cleaning brush | مساحة, مقشة=broom, جاروف=dustpan, جردل=bucket, ممسحة
+
+## Paper and kitchen
+toilet paper | toilet tissue, toilet rolls, toilet roll, bathroom tissue, toilet tissues | ورق تواليت, مناديل تواليت, ورق حمام
+kitchen towel | kitchen rolls, kitchen roll, paper towel, paper towels, kitchen towels, maxi roll, kitchen tissue, towel roll, multi purpose roll, kitchen paper | مناديل مطبخ, ورق مطبخ, رول مطبخ, بكرة مطبخ
+facial tissues | tissues, tissue, facial tissue, pocket tissues, napkins, napkin, tissue box, handkerchief, pocket tissue, dinner napkins, paper napkins | مناديل, مناديل وش, منديل, مناديل ورق, مناديل جيب
+aluminium foil | aluminum foil, foil, foil roll | ورق فويل, فويل, الومنيوم فويل
+cling film | plastic wrap, food wrap, stretch film, cling wrap, baking paper, parchment paper, butter paper, cooking paper, baking sheets, wrapping film, stretch wrap, wax paper, oven bags | سترتش, ورق زبدة=baking paper, بلاستيك راب
+garbage bags | trash bags, garbage bag, trash bag, bin bags, bin liners, waste bags, garbage roll, trash rolls | اكياس قمامة, أكياس زبالة, اكياس زباله, اكياس زبالة
+food bags | freezer bags, zipper bags, sandwich bags, storage bags, freezer bag, ziploc, zip lock bags, plastic bags, sandwich bag | اكياس تلاجة, اكياس فريزر, اكياس ثلاجة, أكياس فريزر
+disposable cups | paper cups, plastic cups, paper plates, plastic plates, foam plates, plastic spoons, disposable plates, foil trays, aluminum trays, plastic forks, foam plate, foam cups, paper cup, aluminum containers, aluminium containers, plastic cutlery, wooden cutlery, skewers, toothpicks, disposable gloves, table cover, straws, paper straws, gloves, foil containers, foil container, aluminum container, plastic plate, plastic cup, disposable, paper plate, tooth picks, food containers disposable, sufra | اكواب ورق=paper cups, أكواب بلاستيك=plastic cups, اطباق فوم=foam plates, اطباق بلاستيك=plastic plates, معالق بلاستيك=plastic spoons, جوانتي=gloves, سفرة, خلة سنان=toothpicks
+batteries | battery, alkaline batteries, aa batteries, aaa batteries | بطاريات, بطارية, حجارة
+light bulb | led bulb, bulb, lamp, led lamp, light bulbs, extension cord | لمبة, لمبه, لمبة ليد
+lighter | matches, charcoal, fire starter, candle, candles, coal, firelighter, tea lights, lighter gas, scented candle | ولاعة, كبريت=matches, فحم=charcoal, شمع=candles
+food container | container, lunch box plastic, storage box, storage container, water bottle, thermos, tumbler, glass jar, lunchbox, food containers, sports bottle, lunch bag | علبة طعام, زجاجة مياه, لانش بوكس, برطمان, ترمس شاي
+kitchen tools | knife, pan, frying pan, pot, plate, plates, spoon, mug, bowl set, cutting board, tray, glass set, cooking pot, tea spoon, fork, coffee mug, casserole, saucepan, spatula, peeler, grater, can opener, tongs, whisk, ladle, serving bowl, serving plate, mugs, teapot, kettle, chopper, cup set, wok, colander, strainer, dinner plate, scissors, turner, glasses, knives, cutlery set, apron, baking dish, baking pan, oven tray, coffee cup, tea cup, cups | سكينة, حلة, طاسة, طبق, كوباية, مج, صينية, معلقة, شوكة
+
+## Personal care
+shampoo | shampoos, anti dandruff shampoo, dry shampoo, shampoo conditioner | شامبو, شامبوو
+conditioner | hair conditioner, hair mask, hair cream, leave in, hair serum, hair oil, leave in conditioner, leave on cream, hair treatment, curl cream, hair food, oil replacement, hair tonic, hair ampoules, hair lotion | بلسم, كريم شعر=hair cream, زيت شعر=hair oil, ماسك شعر=hair mask, سيرم شعر=hair serum, حمام كريم
+hair styling | hair gel, hair spray, hair wax, hair color, hair colour, hair dye, hair mousse, hair colorant, styling gel, hair styling cream, hair brush, hair comb, henna, wax hair, hair clips, hair coloring, styling cream | جل شعر=hair gel, صبغة شعر=hair color, صبغة=hair color, سبراي شعر, مشط
+shower gel | body wash, shower cream, bath foam, shower, bath gel, shower oil, bubble bath, bath salt | شاور جل, جل استحمام, شاور
+body scrub | loofah, body loofah, bath sponge, face scrub, foot care, pumice, foot cream, facial scrub, foot file | ليفة=loofah, سكراب, ليفه=loofah
+soap | bar soap, soap bar, beauty bar, bath soap, toilet soap, soap bars, beauty soap | صابون, صابونة, صابونه
+hand wash | hand soap, liquid hand wash, liquid soap, liquid hand soap, hand washing, handwash, foaming hand wash, hand wash liquid | صابون سائل, صابون ايد, صابون يد
+hand sanitizer | sanitizer, alcohol, hand gel, ethyl alcohol, alcohol spray | معقم, كحول=alcohol, جل معقم
+toothpaste | tooth paste, whitening toothpaste | معجون اسنان, معجون أسنان, معجون
+toothbrush | tooth brush, toothbrushes, electric toothbrush, dental floss, interdental brush, floss, tooth brushes | فرشة اسنان, فرشاة اسنان, فرشة سنان, خيط اسنان=dental floss
+mouthwash | mouth wash, mouth rinse, mouth spray | غسول فم, غسول الفم
+deodorant | deodorants, roll on, antiperspirant, body spray, deodorant spray, deo, deodorant stick, antiperspirant spray, body splash, deodorant roll on, body mist, deodrant, perfume spray | مزيل عرق, مزيل العرق, سبراي جسم, ديودرنت, رول اون
+perfume | eau de toilette, eau de parfum, cologne, fragrance, edt, edp, musk, hair mist | برفان, عطر=perfume, كولونيا=cologne, بارفان
+shaving | razor, razors, shaving foam, shaving gel, blades, shaving cream, aftershave, after shave, shaving razor, hair removal cream, wax strips, epilator, disposable razor, razor blades, hair removal, wax, gillette, blade, shaving blades, cartridges, hair removal wax | ماكينة حلاقة, شفرات حلاقة, موس حلاقة, جل حلاقة, رغوة حلاقة=shaving foam, مزيل شعر=hair removal cream, جيليت=gillette
+body lotion | body cream, hand cream, body milk, body butter, moisturizer, moisturizing cream, vaseline, petroleum jelly, moisturizing lotion, lotion, hand and body lotion, moisturising cream, body oil, glycerin, hand lotion, cream moisturizer, body moisturizer, cream soft | لوشن, كريم ايد=hand cream, مرطب, كريم مرطب, فازلين=vaseline, كريم جسم
+face cream | face wash, facial wash, facial cleanser, cleanser, face mask, face serum, serum, micellar water, toner, facial toner, cleansing, makeup remover, face moisturizer, lip balm, night cream, day cream, facial mask, eye cream, micellar, cleansing gel, face gel, anti wrinkle cream, cleansing milk, make up remover, sheet mask, whitening cream, day cream, facial cream, facial foam, facial scrub gel, rose water, face cleanser, micellar cleansing water, lip care | غسول وجه=face wash, كريم وجه, سيرم=serum, ماسك وجه=face mask, غسول وش=face wash, ماء ورد=rose water, مرطب شفايف=lip balm
+sunscreen | sunblock, sun cream, sun lotion, sun block, tanning oil, after sun, sun spray, sun care, sun protection, sun gel | واقي شمس, صن بلوك, واقى شمس
+makeup | lipstick, mascara, foundation, nail polish, eyeliner, concealer, nail polish remover, lip gloss, blusher, eyeshadow, powder makeup, compact powder, kohl, nail care, nail clipper, tweezers, nails, false nails, eye pencil, lip liner, blush, primer, highlighter, make up brush, eyelashes, acetone, nail file | مكياج, روج=lipstick, ماسكرا=mascara, مانيكير=nail polish, كحل=kohl
+sanitary pads | pads, sanitary napkins, sanitary towels, panty liners, pantyliners, tampons, feminine wash, intimate wash, liners, ultra thin pads, feminine pads, daily liners, always, intimate wipes, sanitary pad, feminine wipes | فوط صحية, اولويز=always, أولويز=always, فوط نسائية, بانتي لاينر
+cotton | cotton buds, cotton pads, cotton balls, cotton wool, cotton swabs, cotton rounds, q tips, cotton bud | قطن, عيدان قطن=cotton buds, قطن طبي
+vitamins | vitamin, supplement, omega 3, multivitamin, effervescent, food supplement, dietary supplement, magnesium, vitamin c, collagen, effervescent tablets, multivitamins | فيتامين, فيتامينات, مكمل غذائي, فوار
+first aid | plaster, bandage, plasters, face masks, medical mask, condoms, wound plaster, thermometer, face mask disposable, condom, lubricant, adhesive bandages, pregnancy test, massage oil, massage cream | لزق جروح, بلاستر=plaster, كمامات=medical mask, كمامة=medical mask, شاش
+
+## Baby
+diapers | diaper, baby diapers, pants diapers, diaper pants, nappies, pampers, molfix, adult diapers, baby pants, baby diaper, swim pants, pants, swimming pants, underpads, bed pads, pull ups, adult diaper | حفاضات, بامبرز=pampers, حفاظات, حفاضة, مولفيكس=molfix, حفاضات اطفال, حفاضات كبار=adult diapers
+baby wipes | wet wipes, wipes, wet tissues, baby wet wipes, cleansing wipes | مناديل مبللة, مناديل مبلله, وايبس, مناديل اطفال
+baby formula | infant formula, infant milk, baby milk, follow on milk, growing up milk, follow on formula, growing up formula, formula, follow up formula, baby formula milk | لبن اطفال, لبن أطفال, حليب اطفال, لبن رضع
+baby food | baby cereal, baby cereals, cerelac, fruit puree, baby puree, puree, infant cereal, baby biscuits, baby purees, baby snack | سيريلاك=cerelac, اكل اطفال, طعام اطفال
+baby care | baby shampoo, baby lotion, baby oil, baby powder, diaper rash cream, baby bottle, pacifier, baby soap, baby cream, feeding bottle, soother, teether, rash cream, talcum powder, baby bath, baby wash, nursing pads, breast pump, baby cologne, diaper cream, baby bottles, teats, teat, breast pads, sippy cup, powder baby | شامبو اطفال=baby shampoo, بودرة اطفال=baby powder, زيت اطفال=baby oil, رضاعة=baby bottle, ببرونة=baby bottle, لهاية=pacifier, كريم تسلخات
+
+## Pets
+cat food | cat, cat treats, kitten food, adult cat food, dry cat food, wet cat food, kitten, cats, cat treat, cat snacks | اكل قطط, أكل قطط, طعام قطط, قطط
+dog food | dog, dog treats, puppy food, dogs, dog treat, dry dog food, dog snacks, puppy | اكل كلاب, أكل كلاب, طعام كلاب, كلاب
+cat litter | litter, kitty litter, clumping litter, litter box, litter sand | رمل قطط, رمل القطط, ليتر قطط

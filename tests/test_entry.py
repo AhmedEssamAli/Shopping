@@ -38,18 +38,16 @@ def test_named_fields_are_required_and_open_fields_are_open():
     assert best_match(Entry("milk", "", "skimmed", "1L").request(), offers).offer.url == "u2"  # any brand: cheapest
 
 
-def test_suggestions_from_listings():
+def test_suggestions_from_the_item_tree():
     from shopper.entry import suggest
-    names = ["Juhayna Skimmed Milk 1L", "Juhayna Full Cream Milk 1L", "Almarai Skimmed Milk 1L", "Juhayna Skimmed Milk 200ml",
-             "Lamar Milk 1.5 Litres", "Nescafe Classic Coffee 200g"]
-    s = suggest(names, "milk")
-    assert s["brand"] == ["Juhayna", "Almarai", "Lamar"] and s["type"][:2] == ["skimmed", "full cream"]
-    assert s["size"] == ["1L", "200ml", "1.5L"]
-    assert suggest(names, "")["brand"] == []
+    s = suggest(Entry("milk"))
+    assert "Juhayna" in s["brand"] and "Almarai" in s["brand"] and {"full cream", "skimmed"} <= set(s["type"]) and "1L" in s["size"]
+    assert "Domty" in suggest(Entry("feta cheese"))["brand"] and "30 pcs" in suggest(Entry("eggs"))["size"]
+    assert suggest(Entry("socks")) == {}
 
 
 def test_a_type_word_at_the_end_names_the_item():
-    for text, item, kind in (("feta cheese 500g", "feta cheese", ""), ("white cheese 1kg", "cheese", "white"),
+    for text, item, kind in (("feta cheese 500g", "feta cheese", ""), ("white cheese 1kg", "white cheese", ""),
                              ("cheese crackers", "crackers", "cheese"), ("orange juice 1L", "juice", "orange"),
                              ("milk full cream 1L", "milk", "full cream")):
         e = read_entry(text)

@@ -42,6 +42,7 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 | Replacement rules per item, and one for every item | Fewer questions at each comparison |
 | New look: icons, light and dark colours, one yellow label for the winning price | The answer is the first thing you see |
 | No start with Windows; a switch in Settings | The PC starts clean |
+| Item tree from 59,221 real listings; one line or separate boxes, with a switch | Choices that exist; `30 eggs` is enough |
 | Tests on Linux and Windows at every push, darker green | Updates break less; text is easier to read |
 
 ## Open problems
@@ -57,11 +58,10 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 |---|---|---|---|
 | 1 | **Restock list.** shopper learns how often you buy each item and sends a ready list each week | You stop writing lists. Needs a few weeks of orders marked Done | M |
 | 2 | **Read fees and the paid total from a checkout screenshot** | No typing; right fees for every shop | S |
-| 3 | **One-line item rows** that open to the six fields when tapped | Less scrolling on the phone | S |
-| 4 | **Search Instashop shops only where they can win** | Shorter searches, same plan | M |
-| 5 | **Which shops ever win?** A hint to switch off the ones that never do | Shorter searches | S |
-| 6 | **Cart push for noon Minutes and Amazon Now** | Fewer taps at the two fastest shops. Needs captures from the PC | M |
-| 7 | **Arabic interface** | Easier for the family. Assumption: someone wants it | M |
+| 3 | **Search Instashop shops only where they can win** | Shorter searches, same plan | M |
+| 4 | **Which shops ever win?** A hint to switch off the ones that never do | Shorter searches | S |
+| 5 | **Cart push for noon Minutes and Amazon Now** | Fewer taps at the two fastest shops. Needs captures from the PC | M |
+| 6 | **Arabic interface** | Easier for the family. Assumption: someone wants it | M |
 
 ### Not recommended
 

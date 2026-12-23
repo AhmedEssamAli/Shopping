@@ -40,7 +40,7 @@ def _fold(text: str) -> str:
 
 
 def tokens(text: str) -> list[str]:
-    text = strip_sizes(_fold(text)).replace("%", " ")
+    text = re.sub(r"\bs([1-7])\b", r"size \1", strip_sizes(_fold(text)).replace("%", " "))  # diapers: "S4" is size 4
     words = re.findall(r"[a-z0-9؀-ۿ]+", text)
     return [w for w in words if w not in STOPWORDS]
 

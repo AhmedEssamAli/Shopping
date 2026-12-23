@@ -18,9 +18,10 @@ import sqlite3
 import zlib
 from dataclasses import dataclass, field
 
+from .catalog import read
 from .matching import ACCEPT_SCORE, VARIANT_WORDS, _fold, score, tokens
 from .models import ItemRequest, Offer, now_utc
-from .units import parse_size
+from .units import parse_size, strip_sizes
 
 # Words that name a pack type. Two offers that differ only here are different products to
 # you (a jar is not a pouch), so they become separate cards, but neither word blocks a match.
@@ -72,22 +73,14 @@ def attributes(request: ItemRequest, o: Offer) -> tuple[str, frozenset[str], fro
 
 
 def known_brand(name: str) -> str:
-    """A brand shopper knows in this listing name, or ""."""
-    from .entry import BRANDS
-    low = _fold(name)
-    hit = next((b for b in sorted(BRANDS, key=len, reverse=True) if re.search(rf"(?<!\w){re.escape(_fold(b))}(?!\w)", low)), "")
-    return _fold(hit) if hit else ""
+    """A brand of the item tree in this listing name, or ""."""
+    return _fold(read(strip_sizes(name)).brand)
 
 
 def brand_of(name: str) -> str:
     """The brand in a listing name: a known brand, else its first word ("Sunshine Diet Tuna ...")."""
-    from .entry import BRANDS
-    low = _fold(name)
-    known = next((b for b in sorted(BRANDS, key=len, reverse=True) if re.search(rf"(?<!\w){re.escape(_fold(b))}(?!\w)", low)), "")
-    if known:
-        return _fold(known)
     first = tokens(name)
-    return first[0] if first else ""
+    return known_brand(name) or (first[0] if first else "")
 
 
 @dataclass

@@ -90,10 +90,9 @@ class Store:
         """Every setting that starts with ``prefix``, by the rest of its name."""
         return {k[len(prefix):]: v for k, v in self.db.execute("SELECT key, value FROM prefs") if k.startswith(prefix)}
 
-    def recent_names(self, word: str, limit: int = 400) -> list[str]:
-        """Listing names seen before that contain ``word``, newest first (for suggestions)."""
-        rows = self.db.execute("SELECT name FROM offers WHERE name LIKE ? GROUP BY name ORDER BY MAX(fetched_at) DESC LIMIT ?",
-                               (f"%{word}%", limit))
+    def recent_names(self, limit: int = 6000) -> list[str]:
+        """Listing names seen before, newest first: they grow the item tree."""
+        rows = self.db.execute("SELECT name FROM offers GROUP BY name ORDER BY MAX(fetched_at) DESC LIMIT ?", (limit,))
         return [r[0] for r in rows]
 
     def record_offers(self, offers: list[Offer]) -> None:

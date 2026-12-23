@@ -586,6 +586,7 @@ def build_bot(core: App) -> Application:
             text, markup = f"Check this item:\n{e.qty} × {e.phrase()}\n    {e.summary()}", DONE_KEYBOARD
         else:
             step = STEPS[w["step"]]
+            w["options"] = suggest(e) if e.item else {}  # from the item tree; they narrow with each answer
             text, markup = ASK[step], wizard_keyboard(step, w["options"].get(step, []))
             if w["step"] > 0:
                 text = f"{e.phrase()}\n\n{text}"
@@ -611,9 +612,6 @@ def build_bot(core: App) -> Application:
         if not set_field(w["entry"], step, text):
             await reply(update, "That does not fit this step.\n" + ASK[step], wizard_keyboard(step, w["options"].get(step, [])))
             return True
-        if step == "item":
-            first = (w["entry"].item.split() or [""])[0]
-            w["options"] = suggest(core.store.recent_names(first), w["entry"].item) if len(first) > 2 else {}
         advance(w)
         await ask_step(update, w)
         return True

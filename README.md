@@ -79,6 +79,18 @@ Every other shop that was checked is in [docs/retailers.md](docs/retailers.md), 
 
 ## How to write an item
 
+There are two ways, with a switch above the rows. shopper remembers your choice.
+
+- **One line** (the usual way). Type it the way you say it: `30 eggs`, `2 Juhayna skimmed milk 1L`, `لبن جهينة 1 لتر`. shopper shows how it reads the line ("milk, Juhayna, skimmed, 1L") and, below it, the brands, types, sizes and packs that exist for that item. Tap one to add it, tap again to remove it, or leave it all open. Enter goes to the next item. `rice 5kg, tea` or a pasted list becomes one row per item.
+- **Separate boxes.** Six boxes. Each box offers the choices that exist for the item, narrowed by the other boxes. If you type more in the Item box (`60 pampers size 4`), shopper moves the rest to its own box.
+
+**The item tree.** Both ways use one tree: item, then brand, type, size and pack. It has 232 kinds of item and about 1,280 brands, built from the public catalogues of Gourmet, Seoudi, Spinneys and HyperOne (59,221 listings, 2026-12-23). So eggs offer trays of 6 to 30 and no litres; milk offers litres; diapers offer sizes 2 to 6. At each start, shopper adds the names this PC has seen in searches and in the talabat catalogues. The tree holds no prices.
+
+- Facts, measured on listings from the same shops: the tree finds a kind for 94% of names, and the brand the shop gives for 96% of the names that start with it. How well it reads your own typing is not measured.
+- An item that is not in the tree (socks) is searched as typed, and the row says so.
+- A small spelling mistake is put right (`yougurt`), and Arabic becomes the English words the shops use. The row shows the result before you compare.
+- A number is a pack only if shops sell that pack: `30 eggs` is one tray, `2 eggs` is a pack of 2, `2 toilet paper` is two packs.
+
 An item has six fields. Only the item is required. Every field you fill must match; every field you leave empty is open.
 
 | Field | Means | Examples |
@@ -93,9 +105,9 @@ An item has six fields. Only the item is required. Every field you fill must mat
 **How a typed line is split** (also on the home page, under "How shopper reads a typed line"):
 
 - **Exact way:** `item | brand | type | size | pieces | how many`, for example `milk | Juhayna | skimmed | 1L | 6 | 2`. Read by position; nothing is guessed; an empty field stays open.
-- **Free way**, in this order: how many (a number at the start or end that is not a size: `2 milk`, `milk x2`); size (`1L`, `200 ml`, `5 kg`); pieces (`6x1L`, `pack of 6`, `30 pcs`, `30 eggs`); brand (a known brand); type (a known type word); item (everything left). With `ANTHROPIC_API_KEY`, Claude fills the same fields for Arabic and free text.
+- **Free way**, in this order: how many (a number at the start or end that is not a size: `2 milk`, `milk x2`); size (`1L`, `200 ml`, `5 kg`); pieces (`6x1L`, `pack of 6`, `30 pcs`, `30 eggs`); item (looked up in the tree); brand and type (words that are a brand or a type of that item). A word the tree does not know stays part of the item. With `ANTHROPIC_API_KEY`, Claude reads pasted lists in any mix of Arabic and English into the same fields.
 
-Typed and pasted lines use the same order: how many, brand, type, item, pieces x size. `2 Juhayna skimmed milk 6x1L` is two six-packs of 1 L Juhayna skimmed milk. The home page has one row of fields per item with a live "Searches for" line; Telegram's **Add an item** asks the fields one by one, with buttons for brands, types and sizes seen in shops before. Result pages, the list and the bot show how each line was read.
+Typed and pasted lines use the same order: how many, brand, type, item, pieces x size. `2 Juhayna skimmed milk 6x1L` is two six-packs of 1 L Juhayna skimmed milk. Telegram's **Add an item** asks the fields one by one, with buttons for the brands, types and sizes in the tree. Result pages, the list and the bot show how each line was read.
 
 ## The home page
 
@@ -280,6 +292,9 @@ src/shopper/
   desktop.py       the icon: starts, keeps and updates the hidden server; Windows shortcuts
   phone.py         Tailscale link and QR code · notify.py: encrypted notifications
   entry.py         the six fields of an item, read from a typed line
+  catalog.py       the item tree: kinds, brands, types, sizes, packs; reads a line with it
+  data/            the tree's files: kinds.txt and brands.txt (edit by hand), catalog.json (built)
+  rowform.py       the item rows: one line or separate boxes, and their page script
   units.py         size and pack parsing
   matching.py      exact / close match rules
   rules.py         replacement rules: what may stand in for a missing product
@@ -295,7 +310,9 @@ src/shopper/
   bot.py · web.py · pwa.py (phone app) · cli.py · stats.py
   store.py         SQLite: lists, price history, backups
   saved.py         keeps open comparisons across restarts
-tests/             236 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
+tests/             260 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
 ```
+
+The item tree is rebuilt with `python scripts/build_catalog.py fetch <folder>` (about 15 minutes, public catalogues only) and then `build <folder>` (seconds).
 
 Run the tests with `pip install -e ".[dev]" && pytest -n 4`. What is next, and why: [docs/roadmap.md](docs/roadmap.md). Rules for changing the code: [CLAUDE.md](CLAUDE.md).

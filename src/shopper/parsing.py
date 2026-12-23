@@ -2,7 +2,7 @@
 
 With ANTHROPIC_API_KEY set, Claude normalises free text, Arabic and Franco-Arabic into
 English search phrases ("2 لبن جهينة كامل الدسم لتر" -> 2 x "Juhayna full cream milk 1L").
-Without it, a local parser splits lines and reads quantities.
+Without it, a local parser splits lines and reads quantities, and puts Arabic lines into English with the item tree.
 """
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ import re
 
 from pydantic import BaseModel, Field
 
-from .entry import compose
+from .entry import compose, corrected, counted, read_entry, western
 from .models import ItemRequest
-from .units import _SINGLE
+from .units import _COUNT, _SINGLE
 
 log = logging.getLogger(__name__)
 MODEL = "claude-opus-5-5"
@@ -46,16 +46,21 @@ def parse_local(text: str) -> list[ItemRequest]:
             if r:
                 items.append(r)
             continue
-        qty = 1
+        qty, line = 1, western(line)
         m = _LEAD_QTY.match(line)
         # "5kg rice" is a size, not a quantity
-        if m and not _SINGLE.match(line):
+        c = _COUNT.match(line)  # "100 tea bags" is one box; "2 tissues" is two packs
+        if m and not _SINGLE.match(line) and not (c and int(c[1]) >= 10):
             qty, line = int(m.group(1)), m.group(2).strip()
+            pack = counted(qty, line)  # "30 red eggs" is one pack of 30
+            if pack:
+                items.append(pack.request())
+                continue
         else:
             t = _TRAIL_QTY.match(line)
             if t:
                 line, qty = t.group(1).strip(), int(t.group(2) or t.group(3))
-        items.append(ItemRequest(line, max(qty, 1)))
+        items.append(read_entry(line, qty).request() if corrected(line) else ItemRequest(line, max(qty, 1)))
     return items
 
 

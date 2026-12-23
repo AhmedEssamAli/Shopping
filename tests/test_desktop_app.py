@@ -363,7 +363,7 @@ async def test_tabs_and_one_tap_items_in_a_browser(live):  # noqa: F811
         await chip.click()
         first = page.locator(".itemrow").first
         assert await first.locator("[name=item]").input_value() == "rice" and await first.locator("[name=qty]").input_value() == "2"
-        assert "2 × rice 5kg" in await first.locator(".preview").inner_text()
+        assert "2 × rice, 5kg, any brand" in await first.locator(".preview").inner_text()
         await page.goto(f"{url}/?t=k#fees")  # an address inside a tab opens that tab
         assert await page.is_visible("#fees") and not errors
         await b.close()

@@ -11,7 +11,8 @@ An item has six fields. Only the item is required.
 
 The fields are joined into the search phrase "Juhayna skimmed milk 6x1L", and read back
 from any phrase, so a typed line, a pasted list, the item form and the Telegram steps all
-mean the same thing. What you leave out is open: no brand means any brand. What you give
+mean the same thing. Which words are the brand and the type comes from the item tree
+(catalog.py). What you leave out is open: no brand means any brand. What you give
 is required: a brand, a type or a size you name must be on the product for an exact match.
 """
 from __future__ import annotations
@@ -19,44 +20,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .catalog import read, tree
 from .models import ItemRequest
-from .units import Size, _MULTI, _PACK, _SINGLE, parse_size
+from .units import Size, _SINGLE, parse_size, strip_sizes
 
-# Common brands in Egyptian grocery shops, to recognise a brand in a typed line. A brand you
-# type in the brand field, or one you chose before, works whether it is listed or not.
-BRANDS = [
-    "Juhayna", "Almarai", "Lamar", "Domty", "Beyti", "Labanita", "Danone", "Nestle", "Nescafe", "Lipton",
-    "Al Arosa", "El Arosa", "Abu Auf", "Al Doha", "El Doha", "Doha", "Al Ahram", "Panda", "Persil", "Ariel",
-    "Tide", "Fairy", "Dettol", "Pampers", "Molped", "Always", "Molto", "Chipsy", "Pepsi", "Coca Cola",
-    "Coca-Cola", "Schweppes", "President", "Kiri", "La Vache Qui Rit", "Heinz", "Americana", "Halwani",
-    "El Maleka", "Italiano", "Regina", "Crystal", "Afia", "Sunshine", "Lino", "Isis", "Hayat", "Baraka",
-    "Nestle Pure Life", "Aquafina", "Dasani", "Siwa", "Safi", "Galaxy", "Cadbury", "Kinder", "Nutella",
-    "Bonjorno", "Koki", "Wadi Food", "Rauch", "Hero", "Vitrac", "Kellogg's", "Kelloggs", "Quaker",
-    "Bel", "Puck", "Teama", "El Rashidi", "El Rashidy", "Faragello", "Sabahy", "Edita", "Tiger", "Todo",
-    "Oreo", "Lu", "Head & Shoulders", "Pantene", "Dove", "Lux", "Lifebuoy", "Signal", "Colgate", "Clorox",
-    "Harpic", "Downy", "Omo", "Bref", "Mr Muscle", "Finish", "Sunsilk", "Nivea", "Johnson's", "Molfix",
-    "Lactel", "Activia", "Greenland", "Hellmann's", "Knorr", "Maggi", "Royal", "El Kebir", "Gourmet",
-    "Seoudi", "Spinneys", "Carrefour", "Amazon Basics",
-]
-
-# Type words, longest first so "full cream" wins over "cream".
-TYPES = [
-    "lactose free", "full cream", "full fat", "half cream", "low fat", "fat free", "semi skimmed", "sugar free",
-    "no sugar", "extra virgin", "whole wheat", "whole grain", "skimmed", "skim", "light", "zero", "diet",
-    "decaf", "classic", "gold", "original", "basmati", "jasmine", "egyptian", "brown", "white", "parboiled",
-    "organic", "unsalted", "salted", "plain", "chocolate", "strawberry", "vanilla", "banana", "mango",
-    "caramel", "coconut", "almond", "oat", "soy", "spicy", "sweet", "sour", "cheese", "ketchup", "bbq",
-    "chili", "lemon", "orange", "apple", "mint", "honey", "sensitive", "fresh", "frozen", "long life",
-]
-
-
-# Words that are a product line, not a product: "Nescafe classic" is the item, not "classic".
-_COUNT_WORDS = {"pcs", "pc", "piece", "pieces"}
-# Type words that are also products. At the end of a line they name the item: in "feta cheese" the
-# item is feta cheese, in "cheese crackers" cheese is the type.
-_NOUNS = {"cheese", "ketchup", "honey", "lemon", "orange", "apple", "mango", "banana", "coconut", "chocolate", "mint",
-          "strawberry", "oat", "almond", "chili"}
-_GRADES = {"classic", "gold", "original", "light", "zero", "diet", "decaf"}
+_COUNT_WORDS = {"pcs", "pc", "piece", "pieces", "قطعة", "قطع"}
+_AR_HALF = (("نص كيلو", "500g"), ("نصف كيلو", "500g"), ("ربع كيلو", "250g"), ("نص لتر", "500ml"), ("نصف لتر", "500ml"))
 
 
 @dataclass
@@ -119,9 +88,17 @@ def size_text(size: Size) -> str:
     return f"{size.amount:g} pcs" if size.unit == "pcs" else one.label()
 
 
+def western(text: str) -> str:
+    """Arabic digits and spoken sizes in the form the readers know: "٢ كيلو", "نص كيلو", "لبن لتر"."""
+    text = text.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩٫", "0123456789."))
+    for spoken, size in _AR_HALF:
+        text = text.replace(spoken, size)
+    return re.sub(r"(?<![\d.])(?<![\d.]\s)\b(لتر|كيلو)\b", r"1 \1", text)
+
+
 def read_entry(text: str, qty: int = 1, brands: list[str] | None = None) -> Entry:
     """Split a phrase into fields. "Juhayna skimmed milk 6x1L" -> brand, type, item, size 1L, pieces 6."""
-    rest = _clean(text)
+    rest = _clean(western(text))
     size, pieces = "", 1
     found = parse_size(rest)
     if found:
@@ -129,21 +106,29 @@ def read_entry(text: str, qty: int = 1, brands: list[str] | None = None) -> Entr
         if found.unit == "pcs":
             pieces, size = int(found.amount), ""
         word = (_SINGLE.search(rest.replace("-", " ")) or [None, None, ""])[2] if found.unit == "pcs" else ""
-        rest = _clean(_PACK.sub(" ", _SINGLE.sub(" ", _MULTI.sub(" ", rest))))
-        if word and word.lower() not in _COUNT_WORDS and word.lower() not in rest.lower():
+        rest = _clean(strip_sizes(rest))
+        if word and word.lower() not in _COUNT_WORDS and word.lower() not in rest.lower() and not read(rest).kind:
             rest = _clean(f"{rest} {word}")  # "30 eggs": the eggs are the item, 30 is the pack
-    brand, left = _find((brands or []) + BRANDS, rest)
-    rest = left or rest  # "Nescafe 200g": the brand is the item too
-    kind, left = _find(TYPES, rest)
-    if left and kind in _NOUNS and rest.lower().endswith(f" {kind}"):
-        kind, left = _find([t for t in TYPES if t not in _NOUNS], rest)  # "white cheese": white is the type
-    if left:  # "cheese" alone is the item, not a type
-        rest = left
-    else:
-        kind = ""
-        if brand and rest.lower() in _GRADES:  # "Nescafe classic": the brand names the product
-            rest = f"{brand} {rest}"
-    return Entry(rest or _clean(text), brand, kind.lower(), size, pieces, max(qty, 1))
+    own, left = _find(brands or [], rest)  # a brand you chose before
+    r = read(left if own and left else rest or _clean(text))
+    return Entry(r.item, own or r.brand, r.type, size, pieces, max(qty, 1))
+
+
+def corrected(line: str) -> bool:
+    """The shops would not know the words as typed: they are Arabic, or misspelt."""
+    return read(_clean(strip_sizes(western(line)))).changed
+
+
+def counted(n: int, line: str) -> Entry | None:
+    """"30 red eggs", "60 pampers size 4": a number of pieces, not 30 packs. Only where the shops sell such a pack."""
+    if n < 6 or parse_size(line):
+        return None
+    e = read_entry(line)
+    kind = read(line).kind
+    if kind is None or n not in tree().packs(kind):
+        return None
+    e.pieces = n
+    return e
 
 
 def entry_of(request: ItemRequest, brands: list[str] | None = None) -> Entry:
@@ -166,19 +151,12 @@ def compose(item: str, brand: str = "", kind: str = "", size: str = "", pieces: 
     return Entry(item, brand, kind.lower(), size.replace(" ", ""), int(p) if p.isdigit() and int(p) > 1 else 1, n)
 
 
-def suggest(names: list[str], item: str, limit: int = 6) -> dict[str, list[str]]:
-    """Brands, types and sizes seen on shop listings for this item, most common first."""
-    from collections import Counter
-
-    words = [w for w in re.findall(r"\w+", item.lower()) if len(w) > 2]
-    hits = [n for n in names if words and all(re.search(rf"\b{re.escape(w)}", n, re.I) for w in words)]
-    out: dict[str, Counter] = {"brand": Counter(), "type": Counter(), "size": Counter()}
-    for n in hits:
-        e = read_entry(n)
-        if e.brand:
-            out["brand"][e.brand] += 1
-        if e.type and e.type.lower() not in item.lower():
-            out["type"][e.type] += 1
-        if e.size:
-            out["size"][e.size] += 1
-    return {k: [v for v, _ in c.most_common(limit)] for k, c in out.items()}
+def suggest(e: Entry, limit: int = 9) -> dict[str, list[str]]:
+    """Brands, types and sizes that exist for this item, for the Telegram steps; each fits what is chosen so far."""
+    kind = read(e.phrase()).kind or read(e.item).kind
+    if kind is None:
+        return {}
+    b = tree().branches(kind, e.brand, f"{e.type} {e.item}", e.size, e.pieces, limit)
+    mine = e.item.lower()
+    return {"brand": [x for x, _ in b["brand"]], "type": [x for x, _ in b["type"] if x not in mine],
+            "size": [f"{x} pcs" for x, _ in b["pieces"]] if tree().packs(kind) else [x for x, _ in b["size"]]}

@@ -29,6 +29,7 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 | File | Job |
 |---|---|
 | `entry.py`, `parsing.py` | a typed line to six fields: item, brand, type, size, pieces, how many |
+| `catalog.py`, `data/`, `rowform.py` | the item tree (kind, brand, type, size, pack) and the item rows: one line or boxes |
 | `matching.py`, `memory.py`, `learner.py` | exact or close match; what you chose; what your answers taught |
 | `rules.py` | replacement rules per item; a replacement is never an exact match (`Match.replaced`) |
 | `optimizer.py` | cheapest plan for 1 to 4 orders, after fees and minimums |
@@ -44,6 +45,9 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 - noon, Amazon, noon Minutes, Amazon Now and Instashop answer only from the owner's PC. A cloud session cannot test them live; use fixtures and ask for a `shopper ... --debug` folder.
 - `desktop.py` and `*.cmd` run on Windows only. GitHub Actions checks them (`scripts/windows/smoke.py`); read the check's annotations for the log.
 - Keep the code valid for Python 3.11: no same-quote nesting inside f-strings.
+- `data/catalog.json` is built: edit `kinds.txt` or `brands.txt`, then run `scripts/build_catalog.py build <folder>`. Never edit it by hand. It holds no product names or prices.
+- Both ways of entering an item fill the same six form fields. `typed` is read on the server only when `item` is empty.
+- `tree()` can be swapped while the server runs (`grow`): do not keep a `Kind` or the tree in a global.
 - A search runs as a `Job` (`App.start`). Do not make a page wait for the shops.
 - New per-comparison state in `App` must also go into `App._save` and `App._load`, or a restart loses it.
 - Buttons carry the line's text or a key, never only a position: pages go stale.

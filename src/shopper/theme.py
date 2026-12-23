@@ -107,11 +107,26 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--focus);outline-o
 input[type=checkbox]{width:20px;height:20px;accent-color:var(--primary);vertical-align:-4px}
 .itemrow{position:relative;display:grid;grid-template-columns:2fr 1.3fr 1.2fr 1.5fr .8fr 1.25fr;gap:10px;padding:16px 0;border-bottom:1px solid var(--line)}
 .itemrow label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:500;color:var(--muted);min-width:0}.itemrow label b{color:var(--danger)}
-.itemrow input,.itemrow select{width:100%;min-width:0;font-size:16px;font-weight:400}.itemrow label:first-child input{font-weight:600}
-.sizebox{display:grid;grid-template-columns:1fr 72px;gap:6px}.itemrow .preview{grid-column:1/-1;margin:0;font-size:14px;color:var(--muted)}.itemrow .preview:empty{display:none}
+.itemrow input,.itemrow select{width:100%;min-width:0;font-size:16px;font-weight:400}.itemrow .f-item input,.itemrow .f-line input{font-weight:600}
+.sizebox{display:grid;grid-template-columns:1fr 72px;gap:6px}.itemrow .preview,.itemrow .opts{grid-column:1/-1;margin:0}.itemrow .preview{font-size:14.5px;color:var(--muted)}.itemrow .preview:empty{display:none}
 .itemrow .preview b{color:var(--ink);font-weight:600}.itemrow .droprow{position:absolute;top:4px;right:-8px;width:44px;min-height:40px;justify-content:center}.itemrow .droprow .i{width:18px;height:18px}
+/* one line or separate boxes */
+.way{display:inline-flex;padding:4px;gap:4px;margin:0 0 12px;border-radius:16px;background:var(--soft)}
+.way button{min-height:44px;padding:8px 18px;border:0;border-radius:12px;background:transparent;color:var(--muted);font:500 15px var(--ui)}
+.way button[aria-pressed=true]{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+[data-way=line] .for-boxes,[data-way=boxes] .for-line,[data-way=line] .itemrow .f,[data-way=boxes] .itemrow .f-line{display:none}
+[data-way=line] .itemrow{grid-template-columns:minmax(0,1fr) 132px 40px;gap:8px 10px;padding:14px 0}[data-way=line] .f-qty>span:first-child{display:none}
+[data-way=line] .itemrow .droprow{position:static;grid-row:1;grid-column:3;width:40px;min-height:44px;padding:0}[data-way=line] .f-line{gap:0}
+/* what exists for this item */
+.opts{display:grid;gap:8px;padding:4px 0 2px}.opts[hidden]{display:none}.optline{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:start}
+.optline>span{font-size:13px;font-weight:500;color:var(--muted);line-height:44px}.optline>div{display:flex;flex-wrap:wrap;gap:6px}
+.opt{min-height:44px;min-width:44px;padding:6px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:500 14.5px var(--ui)}
+.opt:hover{background:var(--soft)}.opt[aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}.opt.more{border-color:transparent;color:var(--primary);font-weight:600}
 #addrow{margin-top:16px}
-@media (max-width:620px){.itemrow{grid-template-columns:repeat(12,minmax(0,1fr))}.itemrow label{grid-column:span 6}.itemrow label:first-child{grid-column:span 7}.itemrow label:nth-child(6){order:-1;grid-column:span 5}.itemrow label:first-child{order:-2}}
+@media (max-width:620px){.itemrow{grid-template-columns:repeat(12,minmax(0,1fr))}.itemrow label{grid-column:span 6}.itemrow .f-item{order:-2;grid-column:span 7}.itemrow .f-qty{order:-1;grid-column:span 5}
+[data-way=line] .itemrow{grid-template-columns:minmax(0,1fr) 88px 36px;gap:8px 6px}[data-way=line] .itemrow .f-line{grid-column:1/3;order:0}[data-way=line] .itemrow .droprow{width:36px}
+[data-way=line] .itemrow .f-qty{grid-column:2/4;grid-row:2;order:0}[data-way=line] .itemrow .preview{grid-column:1;grid-row:2;align-self:center}
+.optline{grid-template-columns:minmax(0,1fr);gap:0}.optline>span{line-height:26px}.optline>div{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px}.opt{flex:none}}
 .stepper{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:14px;background:var(--card);overflow:hidden}
 .stepper button{min-height:44px;min-width:42px;padding:0;border:0;border-radius:0;background:transparent;color:var(--primary);font-size:20px}
 .stepper button:hover{background:var(--soft)}.stepper :focus-visible{outline-offset:-3px}

@@ -20,10 +20,12 @@ import asyncio
 from . import panel, pwa
 from .app import App
 from .models import ItemRequest, now_utc
-from .entry import compose, entry_of, read_entry
+from .parsing import parse_local
+from .entry import compose, entry_of
 from .saved import SNAPSHOT_DAYS
 from .icons import icon, item_icon_name, item_mark
-from .report import ROW_LISTS, fields_html, item_row, page, rule_html, rules_for, stepper, steps_html
+from .report import fields_html, page, rule_html, rules_for, stepper, steps_html
+from .rowform import DRAFT_DONE, DRAFT_SCRIPT, FORM_SCRIPT, ROW_SCRIPT, WAYS, row_values, rows_html, understand
 from .rules import RULES
 from .theme import CSS
 
@@ -47,35 +49,6 @@ FAST_S = 0.8  # a search that ends within this time needs no progress page
 ERRORS = {409: "Not now", 404: "Page not found", 410: "This comparison is closed", 400: "Something is missing", 500: "Something went wrong"}
 
 
-# The item rows: "Searches for" preview, − / + quantity, add and remove rows, chips into the paste box.
-FORM_SCRIPT = ("<script>const prev=r=>{const v=n=>(r.querySelector(`[name=${n}]`).value||'').trim();"
-               "const item=v('item'),low=item.toLowerCase(),size=v('amount')&&v('unit')?v('amount')+v('unit'):'',"
-               "n=parseInt(v('pieces'))||1,qty=parseInt(v('qty'))||1;"
-               "const w=[v('brand')&&!low.includes(v('brand').toLowerCase())?v('brand'):'',"
-               "v('kind')&&!low.includes(v('kind').toLowerCase())?v('kind'):'',item,n>1?(size?n+'x'+size:n+' pcs'):size];"
-               "const p=r.querySelector('.preview');p.textContent='';if(item){p.append('Searches for: ');"
-               "const b=document.createElement('b');b.textContent=qty+' × '+w.filter(Boolean).join(' ');p.append(b)}};"
-               "const rows=document.getElementById('rows'),count=()=>{const c=document.getElementById('count');"
-               "if(c)c.textContent=[...rows.querySelectorAll('[name=item]')].filter(i=>i.value.trim()).length};"
-               "rows.querySelectorAll('.itemrow').forEach(prev);"
-               "rows.addEventListener('input',e=>{const r=e.target.closest('.itemrow');if(r){prev(r);count()}});"
-               "rows.addEventListener('change',e=>{const r=e.target.closest('.itemrow');if(r)prev(r)});"
-               "rows.addEventListener('click',e=>{const d=e.target.closest('.droprow');if(d){const r=d.closest('.itemrow');"
-               "if(rows.querySelectorAll('.itemrow').length>1)r.remove();else r.querySelectorAll('input,select').forEach(i=>i.value='');"
-               "count();return}const b=e.target.closest('.inc,.dec');if(!b)return;"
-               "const i=b.parentElement.querySelector('input'),n=(parseInt(i.value)||1)+(b.classList.contains('inc')?1:-1);"
-               "i.value=Math.max(1,n);prev(b.closest('.itemrow'))});"
-               "document.getElementById('addrow').addEventListener('click',()=>{const r=rows.querySelector('.itemrow')"
-               ".cloneNode(true);r.querySelectorAll('input,select').forEach(i=>i.value='');r.querySelector('.preview').textContent='';"
-               "rows.append(r);r.querySelector('input').focus()});"
-               "document.querySelectorAll('.chip').forEach(b=>b.addEventListener('click',()=>{"
-               "const N=['item','brand','kind','amount','unit','pieces'],v=JSON.parse(b.dataset.row),g=(r,n)=>r.querySelector(`[name=${n}]`),"
-               "all=()=>[...rows.querySelectorAll('.itemrow')],y=scrollY;let r=all().find(r=>N.every((n,i)=>g(r,n).value===v[i]));"
-               "if(r)g(r,'qty').value=(parseInt(g(r,'qty').value)||1)+1;else{r=all().find(r=>!g(r,'item').value.trim());"
-               "if(!r){document.getElementById('addrow').click();r=all().pop();document.activeElement.blur()}"
-               "N.forEach((n,i)=>g(r,n).value=v[i]);g(r,'qty').value=1}"
-               "scrollTo(0,y);prev(r);count();b.classList.add('on');r.dispatchEvent(new Event('input',{bubbles:true}))}))</script>")
-
 # The app's tabs are sections of one page, so switching needs no request. An address like #fees opens its tab.
 TAB_FIRST = ("<script>const TABS={go:'',list:'lists',lists:'lists',orders:'orders',recent:'orders',watches:'prices',notices:'prices',"
              "fees:'settings',rules:'settings',area:'settings',prices:'settings',app:'settings',pc:'settings',shops:'settings'},"
@@ -87,38 +60,6 @@ TAB_SCRIPT = ("<script>(()=>{const show=()=>{openTab();const n=document.document
               "if(e){const d=e.closest('details');if(d)d.open=true;e.scrollIntoView()}else scrollTo(0,0);"
               "const b=document.querySelector('.tabs .badge');if(n==='prices'&&b){b.remove();fetch('/notices/seen__Q__',{method:'POST'})}};"
               "addEventListener('hashchange',show);if(location.hash)show();else openTab()})()</script>")
-
-
-def row_values(line: str) -> str:
-    """A typed line as the item form's fields: item, brand, type, amount, unit, pieces."""
-    e = read_entry(line)
-    m = re.fullmatch(r"([\d.]+)\s*([a-zA-Z]+)", e.size or "")
-    amount, unit = (m.group(1), "L" if m.group(2).lower() == "l" else m.group(2).lower()) if m else ("", "")
-    return json.dumps([e.item, e.brand, e.type, amount, unit, str(e.pieces) if e.pieces > 1 else ""], ensure_ascii=False)
-
-# Keeps the list you are typing on this phone or PC (localStorage) until it is compared or saved, so a
-# locked phone, a refresh or a failed search does not lose it. "kept" shows when lines came back.
-DRAFT = "shopper-draft"
-DRAFT_SCRIPT = ("<script>(()=>{const K='" + DRAFT + "',N=['item','brand','kind','amount','unit','pieces','qty'],"
-                "box=document.getElementById('items'),home=!!box,rowsOf=()=>[...rows.querySelectorAll('.itemrow')];let touched=false;"
-                "const get=()=>{try{return JSON.parse(localStorage.getItem(K))}catch(e){return null}},"
-                "put=d=>{try{d?localStorage.setItem(K,JSON.stringify(d)):localStorage.removeItem(K)}catch(e){}};"
-                "const save=()=>{touched=true;const r=rowsOf().map(x=>N.map(n=>x.querySelector(`[name=${n}]`).value)).filter(x=>x[0].trim());"
-                "const items=box?box.value:'';put(r.length||items.trim()?{rows:r,items}:null)};"
-                "const p=new URLSearchParams(location.search);if(p.has('added')){put(null);p.delete('added');"
-                "history.replaceState(null,'',location.pathname+(p.size?'?'+p:'')+location.hash)}"
-                "const d=home&&get();if(d){if(d.sent){delete d.sent;put(d)}"
-                "while(rowsOf().length<d.rows.length)document.getElementById('addrow').click();"
-                "d.rows.forEach((v,i)=>{const x=rowsOf()[i];N.forEach((n,k)=>{x.querySelector(`[name=${n}]`).value=v[k]||''});prev(x)});"
-                "if(d.items){box.value=d.items;box.closest('details').open=true}"
-                "document.getElementById('kept').hidden=false;if(document.activeElement)document.activeElement.blur()}"
-                "const fresh=document.getElementById('fresh');if(fresh)fresh.addEventListener('click',()=>{put(null);location.reload()});"
-                "const form=rows.closest('form');form.addEventListener('input',save);"
-                "form.addEventListener('click',e=>{if(e.target.closest('.inc,.dec,.droprow,.chip'))save()});"
-                "form.addEventListener('submit',()=>{const x=get();if(x&&(home||touched||x.sent))put({...x,sent:1})})})()</script>")
-# On a result page: the list that was sent has arrived, so its draft goes.
-DRAFT_DONE = ("<script>try{if((JSON.parse(localStorage.getItem('" + DRAFT + "'))||{}).sent)localStorage.removeItem('"
-              + DRAFT + "')}catch(e){}</script>")
 
 
 # How a typed line is split into the six fields. Shown on the home page and the review step.
@@ -133,14 +74,14 @@ READING_RULES = (
     "<li><b>Size</b>: a number with a unit: <code>1L</code>, <code>1.5 litre</code>, <code>200 ml</code>, <code>500g</code>, "
     "<code>5 kg</code>. This is the size of one piece.</li>"
     "<li><b>Pieces in pack</b>: <code>6x1L</code>, <code>6 x 1L</code>, <code>1L pack of 6</code>, <code>30 pcs</code>, "
-    "<code>30 eggs</code>, <code>6 rolls</code>.</li>"
-    "<li><b>Brand</b>: a brand shopper knows (Juhayna, Almarai, Al Doha, Nescafe and about 100 more). An unknown brand "
-    "stays part of the item; type it in the Brand field or use the exact way.</li>"
-    "<li><b>Type</b>: a known type word: skimmed, full cream, low fat, lactose free, basmati, classic, decaf, light, "
-    "a flavour.</li>"
-    "<li><b>Item</b>: every word that is left.</li></ol>"
+    "<code>30 eggs</code>, <code>30 red eggs</code>, <code>6 rolls</code>, <code>100 tea bags</code>.</li>"
+    "<li><b>Item</b>: looked up in the item tree: about 230 kinds of item, built from what Egyptian shops really sell. "
+    "A small spelling mistake is put right.</li>"
+    "<li><b>Brand and type</b>: the words that are a brand or a type <i>of that item</i>. A word the tree does not know "
+    "stays part of the item; use Separate boxes or the exact way to place it yourself.</li></ol>"
     "<p><code>2 Juhayna skimmed milk 6x1L</code> → how many 2, brand Juhayna, type skimmed, item milk, size 1L, pieces 6.</p>"
-    "<p>Arabic and free text: with ANTHROPIC_API_KEY set, Claude fills the same six fields. Either way, "
+    "<p>Arabic works for the items in the tree: <code>لبن جهينة كامل الدسم 1 لتر</code>. With ANTHROPIC_API_KEY set, Claude reads "
+    "pasted lists, in any mix of Arabic and English, into the same six fields. "
     "<b>Check your list</b> shows every field before any search, and every result line can be adjusted and searched again.</p>"
     "<p><b>Matching:</b> every field you fill must be on the product. An empty field is open: no brand means any brand, "
     "cheapest wins; no size means you choose from the sizes found.</p></div></details>")
@@ -284,11 +225,11 @@ def create_app(core: App) -> FastAPI:
         busy = "".join(f"<p class='notice small'><b>Searching now:</b> {job.answered} of {len(job.shops)} shops finished. "
                        f"<a href='/wait/{job.id}{q(t)}'>Show the progress</a></p>" for job in core.jobs.values() if job.running)
         guide = READING_RULES
-        form = (f"<form method=post action='/compare{q(t)}' class='panel plan'>"
-                f"{busy}{chips}<p class=hint>Only the item is required. A field you fill must match. An empty field is open.</p>"
+        form = (f"<form method=post action='/compare{q(t)}' class='panel plan' data-way={way()}>"
+                f"{busy}{chips}"
                 f"<p class='notice small' id=kept hidden><b>Your unfinished list is back.</b> "
                 f"<button type=button class=link id=fresh>Start a new one</button></p>"
-                f"<div id=rows>{item_row() * 2}</div>{ROW_LISTS}{past_list()}<button type=button class='quiet small' id=addrow>{icon('plus')}Add another item</button>{guide}"
+                f"{rows_html([None, None], way())}{past_list()}<button type=button class='quiet small' id=addrow>{icon('plus')}Add another item</button>{guide}"
                 f"<details class=choose><summary>Or paste a list</summary>"
                 f"<p class='muted small' style='margin:8px 0'>One item per line: <code>2 Juhayna full cream milk 1L</code>, or "
                 f"exactly by field: <code>milk | Juhayna | full cream | 1L | | 2</code>. Arabic works too. "
@@ -347,7 +288,7 @@ def create_app(core: App) -> FastAPI:
                 + tab("prices", panel.watches_html(core, q(t)))
                 + tab("settings", panel.app_html(core, q(t)) + rules_panel(t) + panel.shops_html(core, q(t)) + await areas_html(t)
                       + app_prices_html(t) + shops_html())
-                + FORM_SCRIPT + DRAFT_SCRIPT + TAB_SCRIPT.replace("__Q__", q(t)))
+                + ROW_SCRIPT + FORM_SCRIPT + DRAFT_SCRIPT + TAB_SCRIPT.replace("__Q__", q(t)))
         return pwa.add_head(page("shopper", body, header), t, unseen=core.store.unseen())
 
     @api.post("/prices/screenshot")
@@ -393,6 +334,26 @@ def create_app(core: App) -> FastAPI:
             raise HTTPException(status_code=400, detail="Choose an area from the list.")
         return RedirectResponse(f"/{q(t)}#area", status_code=303)
 
+    def way() -> str:
+        """How items are entered: "line" or "boxes" (the switch above the rows)."""
+        w = core.store.pref("entry")
+        return w if w in WAYS else "line"
+
+    @api.post("/entry/{name}")
+    async def entry_way(name: str, t: str | None = Query(None)):
+        check(t)
+        if name not in WAYS:
+            raise HTTPException(status_code=404)
+        core.store.set_pref("entry", name)
+        return Response(status_code=204)
+
+    @api.get("/tree")
+    async def item_tree(line: str = Query("", max_length=300), item: str = Query("", max_length=200), brand: str = "", kind: str = "",
+                        amount: str = "", unit: str = "", pieces: str = "", t: str | None = Query(None)):
+        """How shopper reads what is typed so far, and the choices that exist for it."""
+        check(t)
+        return understand(line, {"item": item, "brand": brand, "kind": kind, "amount": amount, "unit": unit, "pieces": pieces})
+
     def past_list() -> str:
         """Lines you chose a product for, and list lines, as suggestions for the item field."""
         seen = dict.fromkeys([line for line, _ in core.memory.chosen_lines(30)] + [i.query for i in core.list_items()]
@@ -406,32 +367,36 @@ def create_app(core: App) -> FastAPI:
         header = (f"<h1>Check your list</h1>"
                   f"<p>Nothing searched yet. shopper read {n} line{'s' if n != 1 else ''} like this. Fix anything that is wrong, "
                   f"change quantities, or remove lines. Then compare.</p>{steps_html(2)}")
-        form = (f"<form method=post action='/compare{q(t)}' class='panel plan'>"
-                f"{READING_RULES}<div id=rows>{''.join(item_row(entry_of(r)) for r in requests)}</div>{ROW_LISTS}{past_list()}"
+        form = (f"<form method=post action='/compare{q(t)}' class='panel plan' data-way={way()}>"
+                f"{READING_RULES}{rows_html([entry_of(r) for r in requests], way())}{past_list()}"
                 f"<button type=button class='quiet small' id=addrow>{icon('plus')}Add another item</button>"
                 f"<input type=hidden name=max_orders value={int(max_orders)}>"
                 + ("<input type=hidden name=exact value=1>" if exact else "")
                 + f"<div class=actions><button>{icon('search')}<span>Compare <span id=count>{n}</span> items</span></button>"
                 f"<button class=quiet formaction='/list/save{q(t)}'>{icon('list-checks')}Save as my list</button>"
                 f"<a class=back href='/{q(t)}'>Back</a></div></form>")
-        return HTMLResponse(pwa.add_head(page("Check your list", form + FORM_SCRIPT + DRAFT_SCRIPT, header), t))
+        return HTMLResponse(pwa.add_head(page("Check your list", form + ROW_SCRIPT + FORM_SCRIPT + DRAFT_SCRIPT, header), t))
 
     async def requests_from(items: str, rows: list[list[str]]) -> list:
-        """Rows of the item form first, then any pasted lines. Rows: item, brand, type, amount, unit, pieces, qty."""
+        """Rows of the item form first, then any pasted lines. Rows: item, brand, type, amount, unit, pieces, qty, typed line."""
         out = []
-        for item, brand, kind, amount, unit, pieces, qty in zip(*rows) if rows and rows[0] else ():
+        for item, brand, kind, amount, unit, pieces, qty, typed in zip(*rows) if rows and rows[0] else ():
             e = compose(item, brand, kind, f"{amount.strip()}{unit}" if amount.strip() and unit else "", pieces, qty)
             if e:
                 out.append(e.request())
+            elif typed.strip():  # sent before the page had read the line
+                read = parse_local(typed)
+                n = int(qty) if qty.strip().isdigit() else 1
+                out += [ItemRequest(r.query, n) if n > 1 and len(read) == 1 else r for r in read]
         return out + (await core.parse_async(items) if items.strip() else [])
 
     @api.post("/compare")
     async def run(items: str = Form(""), exact: str | None = Form(None), max_orders: int = Form(2),
                   item: list[str] = Form([]), brand: list[str] = Form([]), kind: list[str] = Form([]),
                   amount: list[str] = Form([]), unit: list[str] = Form([]), pieces: list[str] = Form([]),
-                  qty: list[str] = Form([]), t: str | None = Query(None)):
+                  qty: list[str] = Form([]), typed: list[str] = Form([]), t: str | None = Query(None)):
         check(t)
-        requests = await requests_from(items, _rows(item, brand, kind, amount, unit, pieces, qty))
+        requests = await requests_from(items, _rows(item, brand, kind, amount, unit, pieces, qty, typed))
         if not requests:
             raise HTTPException(status_code=400, detail="The list is empty. Fill in at least one item.")
         if items.strip():  # a pasted list is checked line by line before any search
@@ -449,11 +414,11 @@ def create_app(core: App) -> FastAPI:
     async def household_list(action: str, items: str = Form(""), index: int = Form(-1), line: str | None = Form(None),
                              item: list[str] = Form([]), brand: list[str] = Form([]), kind: list[str] = Form([]),
                              amount: list[str] = Form([]), unit: list[str] = Form([]), pieces: list[str] = Form([]),
-                             qty: list[str] = Form([]), delta: str = Form("0"), rule: str = Form(""),
+                             qty: list[str] = Form([]), typed: list[str] = Form([]), delta: str = Form("0"), rule: str = Form(""),
                              t: str | None = Query(None)):
         check(t)
         if action == "add":
-            core.add_to_list(await requests_from(items, _rows(item, brand, kind, amount, unit, pieces, qty)))
+            core.add_to_list(await requests_from(items, _rows(item, brand, kind, amount, unit, pieces, qty, typed)))
         elif action == "remove":
             core.remove_from_list(index, line)  # with the line text, a stale tab cannot remove another line
         elif action == "rule":  # kept with the item's text, so a moved line still gets the right rule
@@ -474,7 +439,7 @@ def create_app(core: App) -> FastAPI:
             if requests:
                 return review_page(requests, t, core.settings.max_orders, False)
         elif action == "save":  # from the review step: the checked rows become the household list
-            requests = await requests_from("", _rows(item, brand, kind, amount, unit, pieces, qty))
+            requests = await requests_from("", _rows(item, brand, kind, amount, unit, pieces, qty, typed))
             if requests:
                 core.save_list(requests)
         else:

@@ -28,6 +28,7 @@ from pathlib import Path
 
 from .app import HOUSEHOLD, App
 from .browser import capture, login
+from .catalog import grow
 from .config import load_settings
 from .models import ItemRequest
 from .parsing import parse_list
@@ -297,6 +298,15 @@ def data_report(s) -> str:
             f"backup     {last if last else 'none yet: run shopper backup'}")
 
 
+def names_seen(app, per_shop: int = 5000) -> list[str]:
+    """Listing names this PC has seen: past searches and the talabat catalogues."""
+    names = app.store.recent_names()
+    for name, a in app.adapters.items():
+        if name.startswith("talabat_") and a._snapshot:
+            names += [i["title"] for i in a._snapshot["items"][:per_shop]]
+    return list(dict.fromkeys(names))
+
+
 async def backup_loop(app) -> None:
     """One copy when shopper starts and one a day after that."""
     while True:
@@ -388,6 +398,7 @@ async def _cmd_serve(args) -> None:
                     await a.snapshot(wait=True)
                 except Exception as e:
                     print(f"{a.label}: catalogue download failed: {e}")
+        await asyncio.to_thread(grow, names_seen(app))  # with today's catalogues, the item tree knows more brands and sizes
     warm = asyncio.create_task(warm_talabat())  # so the first search is fast
     saver = asyncio.create_task(backup_loop(app))
     helper = asyncio.create_task(home_pc_loop(app))
