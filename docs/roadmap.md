@@ -47,6 +47,7 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 | Narrowing buttons, group answers, second choice, old choices checked | In a simulation on 40 typical lines, 7 questions instead of 11 |
 | Full cream counts as the ordinary milk | "milk 1L" no longer buys skimmed |
 | Instashop shops searched only while they can still win | About half the waiting time with 10 shops, in a simulation; the page names the shops left out |
+| Restock list: learned from orders marked Done, sent once a week | You stop writing lists. Two purchases per item teach it, or type how long one lasts |
 | Tests on Linux and Windows at every push, darker green | Updates break less; text is easier to read |
 
 ## Open problems
@@ -60,11 +61,10 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 
 | # | Idea | Your benefit | Effort |
 |---|---|---|---|
-| 1 | **Restock list.** shopper learns how often you buy each item and sends a ready list each week | You stop writing lists. Needs a few weeks of orders marked Done | M |
-| 2 | **Read fees and the paid total from a checkout screenshot** | No typing; right fees for every shop | S |
-| 3 | **Which shops ever win?** A hint to switch off the ones that never do | Shorter searches | S |
-| 4 | **Cart push for noon Minutes and Amazon Now** | Fewer taps at the two fastest shops. Needs captures from the PC | M |
-| 5 | **Arabic interface** | Easier for the family. Assumption: someone wants it | M |
+| 1 | **Read fees and the paid total from a checkout screenshot** | No typing; right fees for every shop | S |
+| 2 | **Which shops ever win?** A hint to switch off the ones that never do | Shorter searches | S |
+| 3 | **Cart push for noon Minutes and Amazon Now** | Fewer taps at the two fastest shops. Needs captures from the PC | M |
+| 4 | **Arabic interface** | Easier for the family. Assumption: someone wants it | M |
 
 ### Not recommended
 

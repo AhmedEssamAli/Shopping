@@ -33,6 +33,7 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 | `matching.py`, `memory.py`, `learner.py` | exact or close match; what you chose; what your answers taught |
 | `memorypage.py` | the page "What shopper remembers": forget, clear all, undo |
 | `rules.py` | replacement rules per item; a replacement is never an exact match (`Match.replaced`) |
+| `restock.py`, `restockpage.py` | what you bought (written by `App.mark_done`), how long one lasts, the weekly list |
 | `shelf.py` | what each shop had the last time; `service._slow_shops` searches a slow shop (`Adapter.slow`) only while it can win |
 | `optimizer.py` | cheapest plan for 1 to 4 orders, after fees and minimums |
 | `store.py`, `saved.py` | SQLite, backups; open comparisons kept 7 days across restarts |
@@ -54,6 +55,7 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 - A search runs as a `Job` (`App.start`). Do not make a page wait for the shops.
 - New per-comparison state in `App` must also go into `App._save` and `App._load`, or a restart loses it.
 - A new field of `Recall` must go into `saved.py` too, with a default for older files. A new table of answers must go into `Memory.forget_all`, or a clear leaves it behind.
+- `restock.item_key` changes when the item tree grows: make it when reading, never store it.
 - Buttons carry the line's text or a key, never only a position: pages go stale.
 - Pages are server-rendered strings. Escape every value with `html.escape`; quote class attributes that hold more than one class.
 - Check pages at 390 px and 1200 px, light and dark: no sideways scroll. Change a colour in `theme.py` only; `tests/test_design.py` checks contrast.

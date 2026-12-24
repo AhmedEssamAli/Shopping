@@ -126,6 +126,19 @@ A list you are typing is kept on that phone or PC until you compare or save it, 
 
 If `WEB_TOKEN` is empty, `shopper serve` creates an access key, saves it in `~/.shopper/web_token`, and prints it, so the page is never open to anyone on your network.
 
+## The restock list
+
+**Lists > Running out this week** shows what to buy before you notice it is finished. Compare the ticked items, or add them to the household list.
+
+- **How it learns:** tick **Done: order placed** under each order. shopper then keeps the item, the pieces and the day. From the second purchase it knows how long one lasts. Comparing alone teaches nothing. Orders you ticked before this feature count too, when every order of that comparison was ticked.
+- **How long one lasts** is the days between two purchases divided by the pieces of the first one. The middle value of the last 6 counts, so one holiday or one big offer does not move it. With two purchases the page says "A first guess".
+- **What is ticked:** items that run out within 3 days. Items that may run out before the next list are shown under it, not ticked. The number is what you usually buy, or enough for a week.
+- **Start today:** type an item and how many days one lasts. That beats what is learned; empty the box to learn again.
+- **Change** under each item: **I bought it** (bought elsewhere, or you forgot Done), **Not this week**, **Never list it**, and how long one lasts.
+- **Weekly notification:** Thursday 18:00 by default; change the day and time, or turn it off, under the list. It comes only when something is due and shopper is open at that time or within the next 36 hours.
+- An item not bought for 3 times its usual gap, and at least 4 weeks, moves to "Not bought for a long time".
+- The same item in another size is another item. The list is in the app only, not in Telegram.
+
 ## Real totals, savings and good prices
 
 - After **Done: order placed**, type what you really paid. **Orders** shows the difference per shop. A steady difference means that shop's fees are wrong.
@@ -134,7 +147,7 @@ If `WEB_TOKEN` is empty, `shopper serve` creates an access key, saves it in `~/.
 
 ## Notifications
 
-They work without Telegram: when a search is ready, when a watched price drops or reaches your target, and when a shop fails to answer three times in a row. Each message is encrypted for your device, so the push service of the browser maker (Google, Apple, Microsoft or Mozilla) passes it on but cannot read it. On an iPhone, add shopper to the Home Screen first. Alerts for watches made in Telegram also go to Telegram.
+They work without Telegram: once a week with what runs out, when a search is ready, when a watched price drops or reaches your target, and when a shop fails to answer three times in a row. Each message is encrypted for your device, so the push service of the browser maker (Google, Apple, Microsoft or Mozilla) passes it on but cannot read it. On an iPhone, add shopper to the Home Screen first. Alerts for watches made in Telegram also go to Telegram.
 
 ## Install as a phone app
 
@@ -274,7 +287,7 @@ A short line like "Nescafe classic 200g" fits several products: a jar, a pouch a
 
 - **Bring it back** undoes the last one, then the one before, up to 20 steps. An answer you gave in the meantime wins over the old one.
 - Before "Forget all", shopper saves a copy of the database in the backup folder (`before-clear-...`, the last 5 are kept). If the copy fails, nothing is cleared.
-- Prices, orders, lists and your other replacement rules stay. A comparison that is open keeps its plan; the next one asks.
+- Prices, orders, lists, the restock list and your other replacement rules stay. A comparison that is open keeps its plan; the next one asks.
 - The page and `shopper stats` show the average number of questions per comparison, for the last 30 days and before.
 
 ## When your product is missing
@@ -321,6 +334,7 @@ src/shopper/
                    noon.py · amazon_eg.py · quick.py (noon Minutes, Amazon Now) · instashop.py
                    appshop.py (Breadfast, Rabbit) · pending.py
   app.py           every open comparison and its order state, shared by the bot and the page
+  restock.py       what you bought, how long it lasts, the weekly list · restockpage.py: its page
   shelf.py         the last answer of every shop, and which slow shops can still win
   memorypage.py    the page "What shopper remembers"
   panel.py         phone link, notifications, fees, watches, savings, program buttons
@@ -345,7 +359,7 @@ src/shopper/
   bot.py · web.py · pwa.py (phone app) · cli.py · stats.py
   store.py         SQLite: lists, price history, backups
   saved.py         keeps open comparisons across restarts
-tests/             289 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
+tests/             301 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
 ```
 
 The item tree is rebuilt with `python scripts/build_catalog.py fetch <folder>` (about 15 minutes, public catalogues only) and then `build <folder>` (seconds).

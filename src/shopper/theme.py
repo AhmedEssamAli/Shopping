@@ -259,6 +259,12 @@ table.oneshop th,table.oneshop td{border:0;padding:0}table.oneshop td:nth-child(
 .rows>li:first-child{padding-top:0;border-top:0}.rows>li:last-child{padding-bottom:0}.rows b{font:600 16px var(--head)}.rows p{margin:2px 0 0;font-size:14.5px;color:var(--muted);max-width:62ch}
 @media (max-width:620px){.rows>li{grid-template-columns:auto minmax(0,1fr)}.rows .do{grid-column:2;margin-top:8px}}
 .rows .on{color:var(--primary);font:600 14px var(--ui)}
+.restock>li{display:grid!important;grid-template-columns:auto auto minmax(0,1fr) auto;gap:4px 14px!important}.restock input[type=checkbox]{width:24px;height:24px;margin:10px 0}
+.restock .what b{font:600 16px/1.35 var(--head)}.restock .what p{margin:2px 0 0;font-size:14.5px;color:var(--muted)}.restock .on{color:var(--primary);font:600 14px var(--ui);white-space:nowrap}
+.restock .below{grid-column:3/-1}.restock .rowactions{justify-content:flex-start}.howmany{display:flex;align-items:center;gap:8px}.howmany input{width:4.6em;text-align:center}
+.lasts{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0 4px}.lasts label{display:flex;align-items:center;gap:8px}.lasts input{width:5.4em}
+.addhabit,.weekly{display:flex;flex-wrap:wrap;align-items:end;gap:12px}.addhabit{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.addhabit label,.weekly label{display:grid;gap:6px;font-size:15px}.addhabit .grow{flex:1 1 260px}.addhabit .grow input{width:100%}.addhabit input[type=number]{width:8.5em}.weekly p{flex-basis:100%;margin:0}
+@media (max-width:620px){.restock>li{grid-template-columns:auto minmax(0,1fr) auto}.restock .tile{display:none}.restock .below{grid-column:1/-1}.howmany span{display:none}}
 .feerow{border-top:1px solid var(--line)}div.feerow{padding:14px 0}.feerow>summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:6px 0;list-style:none}
 .feerow .who{min-width:0}.feerow .small{font-size:13.5px}.feegrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:4px 0 16px}@media (max-width:620px){.feegrid{grid-template-columns:1fr 1fr}}
 .setup{list-style:none;margin:0;padding:0}.setup li{display:flex;gap:16px;padding:16px 0;border-top:1px solid var(--line)}.setup li:first-child{border:0;padding-top:0}

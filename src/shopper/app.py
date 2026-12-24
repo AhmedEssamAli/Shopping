@@ -21,6 +21,7 @@ from .models import ItemRequest, PlatformFees
 from .parsing import parse_list
 from .report import label, to_chat, to_html, to_text
 from .service import CompareResult, all_offers, assemble, chance, compare, plan_options, search_line, search_rest
+from .restock import Restock, item_key
 from .shelf import Shelf
 from .store import Store
 
@@ -103,6 +104,8 @@ class App:
         self.store = Store(self.settings.db_path)
         self.memory = Memory(self.store.db)
         self.shelf = Shelf(self.store.db)  # what each shop had the last time, to leave out slow shops that cannot win
+        self.restock = Restock(self.store.db)  # what you bought and how long it lasts
+        self.restock.learn_past()
         self.store.merge_lists_into(HOUSEHOLD)
         needs_browser = any(p.status == "browser" for p in self.settings.enabled())
         self.browser = BrowserSession(self.settings) if needs_browser else None
@@ -479,6 +482,18 @@ class App:
     def add_to_list(self, items: list[ItemRequest]) -> None:
         self.store.add_to_list(HOUSEHOLD, items)
 
+    def restock_list(self, items: list[ItemRequest]) -> None:
+        """Items from the restock list. One that is already on the household list stays one line, with the larger number."""
+        have = self.list_items()
+        at = {item_key(it.query): i for i, it in enumerate(have)}
+        for it in items:
+            i = at.get(item_key(it.query))
+            if i is None:
+                have.append(it)
+            else:
+                have[i] = ItemRequest(have[i].query, max(have[i].qty, it.qty))
+        self.save_list(have)
+
     def save_list(self, items: list[ItemRequest]) -> None:
         self._keep_previous(items)
         self.store.replace_list(HOUSEHOLD, items)
@@ -732,8 +747,10 @@ class App:
                 alone = None  # the plan itself is not the whole basket, so there is nothing to compare with
             self.store.place_order(rid, shop, best.subtotals[shop], best.subtotals[shop] + best.fees[shop],
                                    len(best.platforms), alone.total if alone else None)
+            self.restock.record(rid, shop, [m.request for m in best.assignments.values() if m.offer.platform == shop])
         else:
             self.store.drop_order(rid, shop)
+            self.restock.drop(rid, shop)
         self.store.log("order_done" if done else "order_undone", rid, shop)
         self._render(rid)
         return True

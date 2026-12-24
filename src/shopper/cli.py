@@ -323,6 +323,18 @@ async def backup_loop(app) -> None:
         await asyncio.sleep(24 * 3600)
 
 
+async def restock_loop(app) -> None:
+    """The weekly restock list, at the time you chose."""
+    from .restock import tell
+
+    while True:
+        try:
+            await tell(app)
+        except Exception as e:
+            print(f"Restock list failed: {type(e).__name__}: {e}")
+        await asyncio.sleep(60)
+
+
 async def home_pc_loop(app) -> None:
     """Find the phone address by itself, and keep the PC awake while it is plugged in, if you chose that."""
     from . import desktop, phone
@@ -408,11 +420,13 @@ async def _cmd_serve(args) -> None:
     warm = asyncio.create_task(warm_talabat())  # so the first search is fast
     saver = asyncio.create_task(backup_loop(app))
     helper = asyncio.create_task(home_pc_loop(app))
+    weekly = asyncio.create_task(restock_loop(app))
     try:
         await server.serve()
     finally:
         saver.cancel()
         helper.cancel()
+        weekly.cancel()
         warm.cancel()
         if loop_task:
             loop_task.cancel()

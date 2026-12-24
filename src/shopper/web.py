@@ -17,7 +17,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 import asyncio
 
-from . import memorypage, panel, pwa
+from . import memorypage, panel, pwa, restockpage
 from .app import App
 from .models import ItemRequest, now_utc
 from .parsing import parse_local
@@ -50,7 +50,7 @@ ERRORS = {409: "Not now", 404: "Page not found", 410: "This comparison is closed
 
 
 # The app's tabs are sections of one page, so switching needs no request. An address like #fees opens its tab.
-TAB_FIRST = ("<script>const TABS={go:'',list:'lists',lists:'lists',orders:'orders',recent:'orders',watches:'prices',notices:'prices',"
+TAB_FIRST = ("<script>const TABS={go:'',list:'lists',lists:'lists',restock:'lists',orders:'orders',recent:'orders',watches:'prices',notices:'prices',"
              "fees:'settings',rules:'settings',area:'settings',prices:'settings',app:'settings',pc:'settings',shops:'settings'},"
              "openTab=()=>{const h=location.hash.slice(1),k=h.split('-')[0];"
              "document.documentElement.dataset.tab=(k==='go'?h.slice(3):TABS[k])||'shop'};openTab()</script>")
@@ -228,7 +228,7 @@ def create_app(core: App) -> FastAPI:
                        f"<a href='/wait/{job.id}{q(t)}'>Show the progress</a></p>" for job in core.jobs.values() if job.running)
         guide = READING_RULES
         form = (f"<form method=post action='/compare{q(t)}' class='panel plan' data-way={way()}>"
-                f"{busy}{chips}"
+                f"{busy}{restockpage.shop_note(core)}{chips}"
                 f"<p class='notice small' id=kept hidden><b>Your unfinished list is back.</b> "
                 f"<button type=button class=link id=fresh>Start a new one</button></p>"
                 f"{rows_html([None, None], way())}{past_list()}<button type=button class='quiet small' id=addrow>{icon('plus')}Add another item</button>{guide}"
@@ -286,7 +286,7 @@ def create_app(core: App) -> FastAPI:
                if core.store.result_lines(rid) or rid in core.results else "") + "</span></li>" for rid, when, summary in recent)
                 + "</ul></div>") if recent else ""
         tab = lambda name, body: f"<section class=tab id=tab-{name}>{body}</section>"  # noqa: E731
-        body = (TAB_FIRST + tab("shop", form) + tab("lists", saved) + tab("orders", panel.savings_html(core) + past)
+        body = (TAB_FIRST + tab("shop", form) + tab("lists", restockpage.html(core, q(t)) + saved) + tab("orders", panel.savings_html(core) + past)
                 + tab("prices", panel.watches_html(core, q(t)))
                 + tab("settings", panel.app_html(core, q(t)) + memorypage.summary_row(core, q(t)) + rules_panel(t) + panel.shops_html(core, q(t)) + await areas_html(t)
                       + app_prices_html(t) + shops_html())
@@ -631,6 +631,7 @@ def create_app(core: App) -> FastAPI:
 
     panel.register(api, core, check, q)
     memorypage.register(api, core, check, q)
+    restockpage.register(api, core, check, q, review_page)
 
     def next_question(rid: str, item: int) -> str:
         """After an answer: the next open question, else the plan. So you answer all of them in one go."""
