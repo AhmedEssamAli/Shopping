@@ -62,6 +62,7 @@ def measures(events: list[tuple[str, str, str, str]], days: int = 30) -> dict:
                 review_secs.append((nxt - at).total_seconds())
     qty = sum(1 for _, kind, _, _ in ev if kind == "qty")
     asked, asked_before = questions(events, since), questions(events, "", since)
+    took = [[int(x) for x in detail.split(":")] for _, kind, _, detail in ev if kind == "took"]  # seconds, left out, slow shops, lines
     done: dict[str, set[str]] = {}
     for _, kind, rid, shop in ev:
         if kind == "order_done":
@@ -79,6 +80,7 @@ def measures(events: list[tuple[str, str, str, str]], days: int = 30) -> dict:
     return {"days": days, "comparisons": len(compares),
             "review_to_compare_s": round(median(review_secs)) if review_secs else None,
             "qty_changes": qty, "qty_changes_per_comparison": round(qty / len(compares), 1) if compares else None,
-            "questions_per_comparison": asked, "questions_per_comparison_before": asked_before,
+            "search_s": round(median(t[0] for t in took)) if took else None, "slow_left_out": sum(t[1] for t in took),
+            "slow_shops": sum(t[2] for t in took), "questions_per_comparison": asked, "questions_per_comparison_before": asked_before,
             "split_plans": len(split), "split_plans_all_done": complete,
             "all_done_pct": round(100 * complete / len(split)) if split else None}

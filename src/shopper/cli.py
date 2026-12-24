@@ -64,6 +64,9 @@ def _cmd_stats(args) -> None:
           "   target under 2 min")
     print(f"  Quantity changes without a new search: {m['qty_changes']}"
           + (f" ({m['qty_changes_per_comparison']} per comparison)" if m["comparisons"] else ""))
+    if m["search_s"] is not None:
+        print(f"  Time of a comparison: {m['search_s'] // 60} min {m['search_s'] % 60:02d} s"
+              + (f"; Instashop shops left out: {m['slow_left_out']} of {m['slow_shops']}" if m["slow_shops"] else ""))
     if m["questions_per_comparison"] is not None:
         print(f"  \"Which one do you mean?\": {m['questions_per_comparison']:g} per comparison"
               + (f", {m['questions_per_comparison_before']:g} before" if m["questions_per_comparison_before"] is not None else ""))
@@ -91,7 +94,7 @@ async def _compare(requests: list[ItemRequest], args) -> None:
             if hasattr(a, "keep_page"):
                 a.keep_page = True
     try:
-        result, text, rid = await app.run(requests, max_orders=args.max_orders, exact_only=args.exact)
+        result, text, rid = await app.run(requests, max_orders=args.max_orders, exact_only=args.exact, everything=args.all or args.debug)
         print(text)
         if args.debug:
             print(debug_text(result, app.settings))
@@ -441,6 +444,7 @@ def main(argv: list[str] | None = None) -> None:
         p.add_argument("--max-orders", type=int, default=None)
         p.add_argument("--html", help="also write the comparison table to this file")
         p.add_argument("--platforms", help="comma-separated subset, e.g. gourmet,seoudi")
+        p.add_argument("--all", action="store_true", help="also search the slow shops that cannot win at their last prices")
         p.add_argument("--debug", action="store_true", help="show every platform's top candidates and scores")
         p.add_argument("--push", action="store_true", help="add the best plan to your carts where supported (noon, Amazon)")
         p.set_defaults(fn=fn)

@@ -107,6 +107,7 @@ def _price(text: str) -> float | None:
 
 class InstashopAdapter(Adapter):
     needs_browser = True
+    slow = True
 
     def __init__(self, name: str, label: str, slug: str, session: BrowserSession, wait_s: float = 10):
         self.name, self.label, self.slug = name, label, slug

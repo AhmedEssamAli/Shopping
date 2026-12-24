@@ -13,6 +13,7 @@ from .memory import SHOWN, Memory, ProductCard, Recall, brand_of, differences, o
 from .models import ItemRequest, Match, Offer, PlatformFees, Proposal, now_utc
 from .optimizer import best_single, optimise
 from .rules import SECOND, keep_nearest, line_brand, prefer_second, replacement, same_brand, second_choice, wider_phrase
+from .shelf import Memo, Shelf, could_win, memo
 from .units import strip_sizes
 
 log = logging.getLogger(__name__)
@@ -67,7 +68,7 @@ class ItemResult:
 @dataclass
 class CompareResult:
     items: list[ItemResult]
-    platforms: list[str]
+    platforms: list[str]  # the shops that were searched
     proposals: list[Proposal]
     errors: dict[str, str]
     unverified_fees: list[str]
@@ -77,6 +78,7 @@ class CompareResult:
     excluded: set[str] = field(default_factory=set)  # shops you filtered out on the page
     brands: set[str] = field(default_factory=set)  # only these brands, when set (folded names)
     live_fees: dict[str, PlatformFees] = field(default_factory=dict)  # fees the shops gave, kept for later re-plans
+    skipped: list[str] = field(default_factory=list)  # slow shops left out: they could not win
 
     @property
     def shops(self) -> list[str]:
@@ -150,17 +152,24 @@ async def compare(
     memory: Memory | None = None,
     learner=None,
     progress=None,
+    shelf: Shelf | None = None,
+    everything: bool = False,
 ) -> CompareResult:
-    """``progress(shop, line, offers found or None)`` is called each time a shop answers for a line."""
+    """``progress(shop, line, offers found or None)`` is called each time a shop answers for a line. With a ``shelf``, slow
+    shops are searched only while they can still win; ``everything``: search them all."""
     active = [adapters[p.name] for p in settings.enabled() if p.name in adapters]
     errors: dict[str, str] = {}
     limits = {a.name: asyncio.Semaphore(1 if a.needs_browser else 3) for a in active}
     results = [ItemResult(r, recall=memory.recall(r) if memory else None) for r in requests]
 
+    phrases = [shelf_phrases(r) for r in results]
+
     async def run(i: int, a: Adapter) -> None:
         async with limits[a.name]:
             try:
                 offers = await search_shop(a, requests[i], results[i].recall)
+                if shelf:
+                    shelf.save(a.name, phrases[i][0], offers)
             except NotCalibrated as e:
                 errors[a.name] = str(e)
                 offers = None
@@ -173,9 +182,116 @@ async def compare(
         if progress:
             progress(a.name, i, None if offers is None else len(offers))
 
-    await asyncio.gather(*(run(i, a) for i in range(len(requests)) for a in active))
     result = CompareResult(results, [a.name for a in active], [], errors, [], max_orders=max_orders, exact_only=exact_only)
+    slow = [a for a in active if a.slow] if shelf and not everything else []
+    fast = asyncio.gather(*(run(i, a) for i in range(len(requests)) for a in active if a not in slow))
+    try:
+        if slow:
+            result.skipped = await _slow_shops(result, settings, active, slow, fast, run, shelf, learner)
+            result.platforms = [p for p in result.platforms if p not in result.skipped]
+        await fast
+    finally:
+        fast.cancel()  # does nothing once they have all answered
+    if shelf:
+        shelf.commit()
     return assemble(result, settings, adapters, learner=learner)
+
+
+def shelf_phrases(r: ItemResult) -> list[str]:
+    """What a search for this line is kept under: with the product you chose, and the plain line."""
+    return [search_phrase(r.request, r.recall).lower(), search_phrase(r.request).lower()]
+
+
+def _memos(result: CompareResult, shops: list[str], shelf: Shelf, learner) -> dict[str, Memo]:
+    phrases = [shelf_phrases(r) for r in result.items]
+    known = shelf.load({p for line in phrases for p in line})
+    return {s: memo(s, phrases, known, lambda i, offers, s=s: match_on(result.items[i].request, s, offers, result.items[i].recall, learner),
+                    result.created_at) for s in shops}
+
+
+def _most_orders(result: CompareResult, settings: Settings) -> int:
+    return max(3, result.max_orders or settings.max_orders)  # the page offers plans for one, two and three orders
+
+
+async def _slow_shops(result: CompareResult, settings: Settings, active: list[Adapter], slow: list[Adapter], fast: asyncio.Future,
+                      run, shelf: Shelf, learner) -> list[str]:
+    """Search the slow shops that can still win: one line at a time, the line that can decide it first, and look again after
+    each answer. A shop stops as soon as it cannot win any more; one that stays in the running is searched to the end.
+    While the fast shops are still answering, their last prices stand in for them, so a likely winner does not wait.
+    Returns the shops left out."""
+    requests = [r.request for r in result.items]
+    memos = _memos(result, [a.name for a in active], shelf, learner)
+    todo = {a.name: set(range(len(requests))) - set(memos[a.name].absent) for a in slow}
+    adapters, busy = {a.name: a for a in slow}, {}
+
+    def found(shop: str) -> dict[int, Match]:
+        hits = {i: match_on(r.request, shop, r.candidates[shop], r.recall, learner) for i, r in enumerate(result.items) if shop in r.candidates}
+        return {i: m for i, m in hits.items() if m}
+
+    try:
+        while True:
+            all_in = fast.done()  # read once: they may finish while the plans are compared
+            waiting = {s: memos[s].copy() for s, lines in todo.items() if lines or s in busy.values()}
+            ranked = []
+            if len(waiting) > len(busy) and len(busy) < settings.browser_tabs:
+                real = {a.name: found(a.name) if a.name in todo or all_in else memos[a.name].matches for a in active if a.name not in waiting}
+                ranked, best = await asyncio.to_thread(could_win, real, waiting, requests, _fees(result, settings, active),
+                                                       _most_orders(result, settings), result.exact_only)
+            for s in [s for s in ranked if s not in busy.values()][:settings.browser_tabs - len(busy)]:
+                i = memos[s].next_line(todo[s], best, requests)
+                todo[s].discard(i)
+                busy[asyncio.ensure_future(run(i, adapters[s]))] = s
+            if all_in and not busy:
+                left = [s for s, lines in todo.items() if lines]
+                for r in result.items:
+                    for s in left:  # some lines are known now, but half a shop on the page would look like missing items
+                        r.candidates.pop(s, None)
+                return left
+            done, _ = await asyncio.wait({*busy} | (set() if all_in else {fast}), return_when=asyncio.FIRST_COMPLETED)
+            for task in done - {fast}:
+                shop = busy.pop(task)
+                task.result()
+                memos[shop].learn(found(shop), {i for i, r in enumerate(result.items) if shop in r.candidates})
+    finally:
+        for task in busy:
+            task.cancel()
+
+
+def chance(result: CompareResult, settings: Settings, adapters: dict[str, Adapter], shelf: Shelf, learner=None) -> list[str]:
+    """The shops left out of an open comparison that could win now: a quantity, a product or a fee changed since."""
+    left = [p for p in result.skipped if p in adapters]
+    if not left:
+        return []
+    active = [adapters[p] for p in result.platforms if p in adapters]
+    real = {p: {i: r.matches[p] for i, r in enumerate(result.items) if r.matches.get(p)} for p in result.shops}
+    fees = _fees(result, settings, active)
+    return could_win(real, _memos(result, left, shelf, learner), [r.request for r in result.items], fees, _most_orders(result, settings), result.exact_only)[0]
+
+
+async def search_rest(result: CompareResult, adapters: dict[str, Adapter], shelf: Shelf, progress=None) -> list[Offer]:
+    """Search what a comparison left out: the skipped shops, and the lines a slow shop did not have before."""
+    shops = [adapters[p] for p in [*result.platforms, *result.skipped] if p in adapters and adapters[p].slow]
+    lines, new = list(result.items), []
+
+    async def search(a: Adapter) -> None:
+        for i, r in enumerate(lines):
+            offers = None
+            if a.name not in r.candidates:
+                try:
+                    offers = r.candidates[a.name] = await search_shop(a, r.request, r.recall)
+                    shelf.save(a.name, shelf_phrases(r)[0], offers)
+                    new.extend(offers)
+                except Exception as e:
+                    log.exception("%s search failed", a.name)
+                    result.errors[a.name] = f"{type(e).__name__}: {e}"
+            if progress:
+                progress(a.name, i, len(offers or []))
+
+    await asyncio.gather(*(search(a) for a in shops))
+    shelf.commit()
+    result.platforms += [p for p in result.skipped if p in adapters]
+    result.skipped = []
+    return new
 
 
 async def search_line(request: ItemRequest, settings: Settings, adapters: dict[str, Adapter], platforms: list[str],

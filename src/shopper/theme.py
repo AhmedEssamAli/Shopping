@@ -182,7 +182,7 @@ details.rule>summary .i{width:17px;height:17px;color:var(--primary)}details.rule
 .legend{display:flex;flex-wrap:wrap;gap:8px 20px;list-style:none;margin:0;padding:0;font-size:14.5px}.legend b{font-family:var(--head);font-weight:600}
 .saving,.notice:has(>.i){display:flex;gap:12px;align-items:flex-start}.saving,.notice{margin:18px 0 0;padding:13px 16px;border-radius:14px;background:var(--soft)}
 .saving .i,.notice>.i{color:var(--primary);margin-top:2px}.notice{background:var(--danger-bg)}.notice>.i,.notice b{color:var(--danger)}.notice .link{color:var(--ink);min-height:0;display:inline}.notice.small{font-size:14.5px}
-.notice+.notice{margin-top:12px}.notice.undo{background:var(--soft)}.notice.undo>.i{color:var(--primary)}.notice.undo b{color:var(--ink)}
+.notice+.notice{margin-top:12px}.skipped p{margin:0 0 8px}.skipped .choose{margin:0 0 6px}.notice.undo{background:var(--soft)}.notice.undo>.i{color:var(--primary)}.notice.undo b{color:var(--ink)}
 .progress{margin:22px 0 0}
 
 /* orders */

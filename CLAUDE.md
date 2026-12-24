@@ -33,6 +33,7 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 | `matching.py`, `memory.py`, `learner.py` | exact or close match; what you chose; what your answers taught |
 | `memorypage.py` | the page "What shopper remembers": forget, clear all, undo |
 | `rules.py` | replacement rules per item; a replacement is never an exact match (`Match.replaced`) |
+| `shelf.py` | what each shop had the last time; `service._slow_shops` searches a slow shop (`Adapter.slow`) only while it can win |
 | `optimizer.py` | cheapest plan for 1 to 4 orders, after fees and minimums |
 | `store.py`, `saved.py` | SQLite, backups; open comparisons kept 7 days across restarts |
 | `panel.py`, `phone.py`, `notify.py` | settings, fees, watches, savings; Tailscale link; encrypted push |
@@ -49,6 +50,7 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 - `data/catalog.json` is built: edit `kinds.txt` or `brands.txt`, then run `scripts/build_catalog.py build <folder>`. Never edit it by hand. It holds no product names or prices.
 - Both ways of entering an item fill the same six form fields. `typed` is read on the server only when `item` is empty.
 - `tree()` can be swapped while the server runs (`grow`): do not keep a `Kind` or the tree in a global.
+- `CompareResult.platforms` holds only the shops that were searched; `skipped` holds the slow ones left out. The page must name them.
 - A search runs as a `Job` (`App.start`). Do not make a page wait for the shops.
 - New per-comparison state in `App` must also go into `App._save` and `App._load`, or a restart loses it.
 - A new field of `Recall` must go into `saved.py` too, with a default for older files. A new table of answers must go into `Memory.forget_all`, or a clear leaves it behind.

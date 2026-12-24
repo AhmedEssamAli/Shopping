@@ -132,6 +132,8 @@ def to_text(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
         if tips:
             out.append("\nBetter-value packs:")
             out += [f"  • {r.request.query}: {line}\n    {r.tip.offer.url}" for r, line in tips]
+    if result.skipped:
+        out.append("\n" + skipped_text(result, settings))
     if result.unverified_fees:
         out.append("\nFees not verified (counted as 0): " + ", ".join(label(settings, p) for p in result.unverified_fees))
     for p, err in result.errors.items():
@@ -177,6 +179,8 @@ def to_chat(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
         for r in result.items:
             if r.tip:
                 out.append(f"Better value: <a href=\"{e(r.tip.offer.url)}\">{e(tip_line(settings, r))}</a>")
+    if result.skipped:
+        out.append("\n" + e(skipped_text(result, settings)))
     if result.unverified_fees:
         out.append("\nFees not counted yet: " + e(", ".join(label(settings, p) for p in result.unverified_fees)))
     for p, err in result.errors.items():
@@ -720,8 +724,9 @@ def _orders_html(result: CompareResult, settings: Settings, options: dict | None
 
 def to_html(result: CompareResult, settings: Settings, adapters: dict[str, Adapter],
             base: str | None = None, token: str | None = None, learned: dict[str, int] | None = None,
-            options: dict | None = None, undo: bool = False, orders: dict | None = None, usual=None, default_rule: str = "ask") -> str:
-    """``base`` (like "/r/<id>") turns on the pick / not this / change buttons, quantities and order limits."""
+            options: dict | None = None, undo: bool = False, orders: dict | None = None, usual=None, default_rule: str = "ask",
+            chance: list[str] = ()) -> str:
+    """``chance``: shops that were left out and could win now. ``base`` (like "/r/<id>") turns on the pick / not this / change buttons, quantities and order limits."""
     q = f"?t={escape(token)}" if token else ""
     n = len(result.items)
     when = result.created_at.astimezone().strftime("%d %b, %H:%M")
@@ -763,13 +768,39 @@ def to_html(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
     undo_html = (f"<div class=notice><form method=post action='{escape(base)}/undo{q}' class=inline><b>Line removed.</b> "
                  f"<button class=link>Undo</button></form></div>" if undo and base else "")
     refresh = "<!--refresh-->" if base else ""  # filled when the page is served, once prices are old
-    body = (f"{_orders_html(result, settings, options, base, q)}{_filters_html(result, settings, base, q)}<div class='panel plan'>{plan}</div>{undo_html}{refresh}{notice}"
+    body = (f"{_orders_html(result, settings, options, base, q)}{_filters_html(result, settings, base, q)}<div class='panel plan'>{plan}</div>{undo_html}{refresh}{notice}{skipped_html(result, settings, chance, base, q)}"
             f"{_one_shop_html(result, settings, base, q)}{tips_html}"
             f"<h2>{icon('tag')}{'Choose your products and compare' if pending else 'Every price, item by item'}</h2>{lines}{notes_html}{bar}")
     script = (ROW_SCRIPT + NARROW_SCRIPT + "<script>document.querySelectorAll('button.copy').forEach(b=>b.addEventListener('click',async()=>{"
               "try{await navigator.clipboard.writeText(b.dataset.text);b.textContent='Copied. Opening the shop…'}"
               "catch(e){prompt('Copy this list',b.dataset.text)}if(b.dataset.url)window.open(b.dataset.url,'_blank','noopener')}))</script>")
     return page("Basket comparison", body + script, header)
+
+
+def skipped_text(result: CompareResult, settings: Settings) -> str:
+    """The shops that were not searched, and why."""
+    n = len(result.skipped)
+    if not n:
+        return ""
+    names = ", ".join(label(settings, p) for p in result.skipped[:3]) + (f" and {n - 3} more" if n > 3 else "")
+    return f"Not searched: {names}. At {'its' if n == 1 else 'their'} last known prices, even 10% lower, {'it does' if n == 1 else 'they do'} not beat this plan."
+
+
+def skipped_html(result: CompareResult, settings: Settings, chance: list[str], base: str | None, q: str) -> str:
+    if not result.skipped:
+        return ""
+    n, names = len(result.skipped), escape(", ".join(label(settings, p) for p in result.skipped))
+    count = f"{n} Instashop shop{'s' if n != 1 else ''}"
+    button = _button(base + "/rest", q, "Search it now" if n == 1 else "Search them now", {}, "quiet small", "search") if base else ""
+    if chance and not (result.excluded or result.brands):  # with a filter on, the plan is not the best one by your own choice
+        text = (f"<b>{'It' if n == 1 else f'{len(chance)} of them'} could win now.</b> {count} {'was' if n == 1 else 'were'} not searched, and this "
+                f"comparison changed since. Could win: {escape(', '.join(label(settings, p) for p in chance[:4]))}{' and more' if len(chance) > 4 else ''}.")
+        return f"<div class='notice skipped'>{icon('circle-help')}<div><p>{text}</p>{button}</div></div>"
+    text = (f"<b>{count} not searched, to save time.</b> At {'its' if n == 1 else 'their'} last known prices, even 10% lower, "
+            f"{'it does' if n == 1 else 'they do'} not beat this plan.")
+    return (f"<div class='saving skipped'>{icon('store')}<div><p>{text}</p><details class=choose><summary>Which {'one' if n == 1 else 'ones'}</summary>"
+            f"<p class='muted small'>{names}</p><p class='muted small'>An item shopper has not seen there in the "
+            f"last 30 days counts as up to 25% cheaper than anywhere else. A bigger price drop since then is not visible here.</p></details>{button}</div></div>")
 
 
 def debug_text(result: CompareResult, settings: Settings, top: int = 3) -> str:

@@ -219,6 +219,17 @@ Instashop, like talabat, has many shops. To search all of them:
 2. Run `shopper instashop-shops --save`. It saves every shop Instashop shows you to `~/.shopper/cache/instashop_shops.json`.
 3. Restart `shopper serve`. With `all_shops = true` under `[instashop]` in `config/platforms.toml` (the default), every saved shop is searched.
 
+**Only where they can win.** An Instashop search takes many seconds for each line, so shopper asks an Instashop shop only while it can still change the plan:
+
+- shopper keeps the last answer of every shop for 30 days. A known price counts 10% lower than it was, unless it was read in the last hour. An item never seen in that shop counts up to 25% cheaper than anywhere else, so new items are looked for.
+- It searches the line that can decide first, looks at the plans for one, two and three orders again, and stops when the shop cannot be in a better one. A shop that stays in the running is searched to the end.
+- An item that a shop did not have twice in a row is not asked there again for 30 days. Those are the longest waits.
+- The result says how many shops were left out, and names them. **Search them now** searches them and plans again. When you change the comparison so that one of them could win, the page says so.
+- The first comparison of an item asks nearly every shop. Watches always ask every shop.
+- **Limit:** a price that fell by more than 10% since shopper last looked can be missed, until you press Search them now or the 30 days end.
+
+In a simulation (168 weekly baskets; invented prices that move about 3% a week, with offers; 7 to 13 seconds for each search, an assumption), the plan was the same as with a full search in 166 cases, and at worst 1.8% dearer. From the third week the wait went from 1.4 to 0.9 minutes with one Instashop shop, from 3.9 to 2.2 with 10, and from 10.6 to 4.7 with 30. `shopper stats` shows your own times. `shopper basket ... --all` searches everything.
+
 Run step 2 again when your address or Instashop's shops change. Without `--save` the command only prints the list. Each shop is searched as a page in Shopping Chrome, at most `BROWSER_TABS` (default 4) at a time, so many shops make a comparison slower; untick shops you never use in **Filters**, or set `all_shops = false` and list shops by hand. If a search fails, the error says so and saves the page.
 
 ## talabat shops
@@ -310,6 +321,7 @@ src/shopper/
                    noon.py · amazon_eg.py · quick.py (noon Minutes, Amazon Now) · instashop.py
                    appshop.py (Breadfast, Rabbit) · pending.py
   app.py           every open comparison and its order state, shared by the bot and the page
+  shelf.py         the last answer of every shop, and which slow shops can still win
   memorypage.py    the page "What shopper remembers"
   panel.py         phone link, notifications, fees, watches, savings, program buttons
   desktop.py       the icon: starts, keeps and updates the hidden server; Windows shortcuts
@@ -333,7 +345,7 @@ src/shopper/
   bot.py · web.py · pwa.py (phone app) · cli.py · stats.py
   store.py         SQLite: lists, price history, backups
   saved.py         keeps open comparisons across restarts
-tests/             275 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
+tests/             289 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
 ```
 
 The item tree is rebuilt with `python scripts/build_catalog.py fetch <folder>` (about 15 minutes, public catalogues only) and then `build <folder>` (seconds).

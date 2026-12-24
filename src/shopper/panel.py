@@ -247,9 +247,11 @@ def register(api: FastAPI, core: App, check, q) -> None:
         p = progress(job)
         lines = "".join(f"<li><span>{escape(x)}</span><span class='muted small' data-line>{n} prices</span></li>"
                         for x, n in zip(job.lines, job.found))
+        slow = ("<p class='muted small'>An Instashop shop is searched only while it can still beat the plan, so the search can end before "
+                "all shops are finished.</p>" if not job.of and any(core.adapters[s].slow for s in job.shops if s in core.adapters) else "")
         body = (f"<div class='panel plan'><p class=lead><b id=answered>{p['answered']} of {p['shops']}</b> shops finished</p>"
                 f"<progress id=bar max={p['of']} value={p['steps']}></progress><p class='muted small' id=waiting role=status></p>"
-                f"<ul class=list>{lines}</ul><p class=small>You can close this page or lock the phone. The search goes on, and the "
+                f"<ul class=list>{lines}</ul>{slow}<p class=small>You can close this page or lock the phone. The search goes on, and the "
                 f"result is under <b>Orders</b>. With notifications on, shopper tells you.</p></div>"
                 f"<script>(()=>{{const $=i=>document.getElementById(i),tick=async()=>{{let s;try{{const r=await fetch('/wait/{jid}/state{q(t)}');"
                 f"if(r.status==410){{location.reload();return}}s=await r.json()}}catch(e){{$('waiting').textContent='The PC does not answer. Trying again…';return}}"

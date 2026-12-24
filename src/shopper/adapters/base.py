@@ -13,6 +13,7 @@ class Adapter(ABC):
     name: str
     label: str
     needs_browser: bool = False
+    slow: bool = False  # a search takes many seconds: ask this shop only while it can still win (shelf.py)
     login_url: str = ""
 
     @abstractmethod

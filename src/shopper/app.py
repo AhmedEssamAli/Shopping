@@ -20,7 +20,8 @@ from .config import Settings, load_settings
 from .models import ItemRequest, PlatformFees
 from .parsing import parse_list
 from .report import label, to_chat, to_html, to_text
-from .service import CompareResult, all_offers, assemble, compare, plan_options, search_line
+from .service import CompareResult, all_offers, assemble, chance, compare, plan_options, search_line, search_rest
+from .shelf import Shelf
 from .store import Store
 
 
@@ -84,6 +85,7 @@ class Job:
     watched: float = 0.0  # when a page last asked how far it is
     rid: str | None = None  # the finished comparison
     error: str | None = None
+    of: str | None = None  # an open comparison that this search completes
     task: asyncio.Task | None = None
 
     @property
@@ -100,6 +102,7 @@ class App:
         self.settings = settings or load_settings()
         self.store = Store(self.settings.db_path)
         self.memory = Memory(self.store.db)
+        self.shelf = Shelf(self.store.db)  # what each shop had the last time, to leave out slow shops that cannot win
         self.store.merge_lists_into(HOUSEHOLD)
         needs_browser = any(p.status == "browser" for p in self.settings.enabled())
         self.browser = BrowserSession(self.settings) if needs_browser else None
@@ -236,10 +239,38 @@ class App:
         """Compare in the background. ``then(rid)`` runs when it is done. The same list twice is one search."""
         lines = [f"{r.qty} × {r.query}" for r in requests]
         for job in self.jobs.values():
-            if job.running and job.lines == lines:
+            if job.running and job.lines == lines and not job.of:
                 return job
         shops = {p.name: 0 for p in self.settings.enabled() if p.name in self.adapters}
-        job = Job(secrets.token_urlsafe(6), lines, shops, found=[0] * len(lines))
+
+        async def search(progress) -> str:
+            _, _, rid = await self.run(requests, progress=progress, **kw)
+            return rid
+
+        return self._launch(lines, shops, search, then)
+
+    def start_rest(self, rid: str) -> Job | None:
+        """Search the slow shops an open comparison left out, in the background. None when it is closed or complete."""
+        result = self.results.get(rid)
+        if result is None or not result.skipped:
+            return None
+        for job in self.jobs.values():
+            if job.running and job.of == rid:
+                return job
+        shops = {p: 0 for p in [*result.platforms, *result.skipped] if p in self.adapters and self.adapters[p].slow}
+
+        async def search(progress) -> str:
+            new = await search_rest(result, self.adapters, self.shelf, progress)
+            self.store.record_offers(new)
+            self.store.log("rest", rid, str(len(shops)))
+            self.results[rid] = result  # it may have left the memory during a long search
+            self._replan(rid)
+            return rid
+
+        return self._launch([f"{r.request.qty} × {r.request.query}" for r in result.items], shops, search, of=rid)
+
+    def _launch(self, lines: list[str], shops: dict[str, int], search, then=None, of: str | None = None) -> Job:
+        job = Job(secrets.token_urlsafe(6), lines, shops, found=[0] * len(lines), of=of)
         self.jobs[job.id] = job
         for old in [j for j in self.jobs.values() if not j.running][:-20]:
             del self.jobs[old.id]
@@ -250,7 +281,7 @@ class App:
 
         async def work() -> None:
             try:
-                result, _, rid = await self.run(requests, progress=progress, **kw)
+                rid = await search(progress)
                 if then:
                     then(rid)
                 job.rid = rid
@@ -295,15 +326,19 @@ class App:
             self.store.update_watch(watch_id, m.offer.price, m.offer.platform, m.offer.url)
 
     async def run(self, requests: list[ItemRequest], max_orders: int | None = None, exact_only: bool = False,
-                  progress=None) -> tuple[CompareResult, str, str]:
-        """Returns (result, chat text, saved result id)."""
+                  progress=None, everything: bool = False) -> tuple[CompareResult, str, str]:
+        """Returns (result, chat text, saved result id). ``everything``: also the slow shops that cannot win."""
+        began = time.monotonic()
         result = await compare(requests, self.settings, self.adapters, max_orders, exact_only, self.memory, self.learner,
-                               progress)
+                               progress, self.shelf, everything)
         await self._health(result)
         self.store.record_offers(all_offers(result))
         rid = self.store.save_result("")
         self.store.log("compare", rid, f"{len(requests)}:{len(result.best.platforms) if result.best else 0}")
         self.store.log("asked", rid, f"{sum(r.needs_pick for r in result.items)}:{len(requests)}")
+        slow = [p for p in result.platforms if p in self.adapters and self.adapters[p].slow]
+        asked = sum(p in r.candidates for r in result.items for p in slow)
+        self.store.log("took", rid, f"{time.monotonic() - began:.0f}:{len(result.skipped)}:{len(slow) + len(result.skipped)}:{asked}")
         self.results[rid] = result
         self._render(rid)
         self.store.prune_snapshots(saved.SNAPSHOT_DAYS)  # older pages stay as history, without buttons
@@ -328,7 +363,8 @@ class App:
                                "pushed": {s: v for (r, s), v in self.shop_pushes.items() if r == rid},
                                "plan_pushed": self.push_log.get(rid),
                                "paid": {o["shop"]: o["paid"] for o in self.store.orders(rid)}},
-                       usual=self.store.usual_price, default_rule=self.memory.default_rule())
+                       usual=self.store.usual_price, default_rule=self.memory.default_rule(),
+                       chance=chance(result, self.settings, self.adapters, self.shelf, self.learner))
         n = len(result.items)
         lines = ", ".join(r.request.query for r in result.items[:3]) + ("…" if n > 3 else "")
         total = f"EGP {result.best.total:,.2f}" if result.best else "no plan"

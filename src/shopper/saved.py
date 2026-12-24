@@ -51,7 +51,7 @@ def dump(result: CompareResult, state: dict) -> str:
     return json.dumps({
         "v": VERSION, "items": [_line_out(r) for r in result.items], "platforms": result.platforms,
         "errors": result.errors, "created_at": result.created_at.isoformat(), "max_orders": result.max_orders,
-        "exact_only": result.exact_only, "excluded": sorted(result.excluded), "brands": sorted(result.brands),
+        "exact_only": result.exact_only, "skipped": result.skipped, "excluded": sorted(result.excluded), "brands": sorted(result.brands),
         "live_fees": {p: asdict(f) for p, f in result.live_fees.items()}, "state": state}, ensure_ascii=False)
 
 
@@ -63,7 +63,7 @@ def load(text: str) -> tuple[CompareResult, dict] | None:
     result = CompareResult([_line_in(x) for x in d["items"]], d["platforms"], [], d["errors"], [],
                            created_at=datetime.fromisoformat(d["created_at"]), max_orders=d["max_orders"],
                            exact_only=d["exact_only"], excluded=set(d["excluded"]), brands=set(d["brands"]),
-                           live_fees={p: PlatformFees(**f) for p, f in d["live_fees"].items()})
+                           live_fees={p: PlatformFees(**f) for p, f in d["live_fees"].items()}, skipped=d.get("skipped", []))
     state = d["state"]
     if state.get("removed"):
         state["removed"] = (state["removed"][0], _line_in(state["removed"][1]))

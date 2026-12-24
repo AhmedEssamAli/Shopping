@@ -112,7 +112,9 @@ def create_app(core: App) -> FastAPI:
 
     async def begin(requests, t: str | None, then=None, **kw) -> RedirectResponse:
         """Start the search in the background. A fast one opens its result at once; the rest show their progress."""
-        job = core.start(requests, then=then, **kw)
+        return await follow(core.start(requests, then=then, **kw), t)
+
+    async def follow(job, t: str | None) -> RedirectResponse:
         await asyncio.wait({job.task}, timeout=FAST_S)
         if job.error:
             raise HTTPException(status_code=500, detail=job.error)
@@ -635,6 +637,16 @@ def create_app(core: App) -> FastAPI:
         items = core.results[rid].items
         i = next((k for k in [*range(item + 1, len(items)), *range(min(item + 1, len(items)))] if items[k].needs_pick), None)
         return f"#pick-{i}" if i is not None else "#plan"
+
+    @api.post("/r/{rid}/rest")
+    async def rest(rid: str, t: str | None = Query(None)):
+        """Search the slow shops this comparison left out."""
+        check(t)
+        job = core.start_rest(rid)
+        if job is None:
+            gone("gone" if rid not in core.results else "ok")
+            return RedirectResponse(f"/r/{rid}{q(t)}", status_code=303)
+        return await follow(job, t)
 
     @api.post("/r/{rid}/group")
     async def group(rid: str, item: int = Form(...), line: str = Form(...), brand: str = Form(""), type: str = Form(""),
