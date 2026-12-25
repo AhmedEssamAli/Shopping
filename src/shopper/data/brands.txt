@@ -1,0 +1,350 @@
+# Brands that the shops' own brand lists miss or spell in several ways. One per line: name | other spellings, Arabic
+# After a change run: python scripts/build_catalog.py build <folder>
+Juhayna | Juhaina, Guhayna, Johayna, جهينة, جهينه
+Almarai | Al Marai, Elmarai, المراعي, المراعى
+Domty | Domtty, دومتي, دومتى
+Al Doha | El Doha, Doha, الضحى, الضحي
+El Arosa | Al Arosa, Arosa, العروسة, العروسه
+Ahmad Tea | Ahmed Tea, أحمد تي, شاي احمد
+Lipton | ليبتون
+Abu Auf | Abo Auf, Abou Auf, ابو عوف, أبو عوف
+La Vache Qui Rit | Laughing Cow, La Vache, لافاش كيري, البقرة الضاحكة
+President | بريزيدون, بريزيدنت
+Obour Land | Obourland, عبور لاند
+Lamar | لمار
+Beyti | بيتي, بيتى
+Danone | دانون
+Dina Farms | مزارع دينا
+Koki | كوكي, كوكى
+Halwani Bros | Halwani, حلواني, حلوانى
+Americana | امريكانا, أمريكانا
+Heinz | هاينز
+Crystal | كريستال
+Afia | عافية, عافيه
+Hayat | حياة, حياه
+Baraka | بركة, بركه
+Nestle Pure Life | نستله بيور لايف
+Nestle | Nestlé, نستله
+Aquafina | اكوافينا
+Dasani | داساني
+Regina | ريجينا
+El Maleka | الملكة, الملكه
+Hero | هيرو
+Vitrac | فيتراك
+El Rashidi El Mizan | El Rashidi, El Rashidy, Rashidi, Al Rashidi, الرشيدي, الرشيدى الميزان, الرشيدي الميزان
+Coca Cola | Coca-Cola, Coke, كوكاكولا, كوكا كولا
+Pepsi | بيبسي, بيبسى
+Schweppes | شويبس
+Persil | برسيل
+Ariel | اريال, إريال
+Tide | تايد
+Oxi | اوكسي
+Downy | داوني
+Fairy | فيري
+Pril | بريل
+Clorox | كلوروكس
+Dettol | ديتول
+Pampers | بامبرز
+Molfix | مولفيكس
+Always | اولويز, أولويز
+Fine | فاين
+Zeina | زينة, زينه
+Papia | بابيا
+Familia | فاميليا
+Head & Shoulders | Head and Shoulders, هيد اند شولدرز
+Pantene | بانتين
+Dove | دوف
+Sunsilk | صانسيلك
+Clear | كلير
+Nivea | نيفيا
+Signal | سيجنال
+Colgate | كولجيت
+Sensodyne | سنسوداين
+Lux | لوكس
+Galaxy | جالاكسي
+Cadbury | Cadbury's, كادبوري
+KitKat | Kit Kat, كيت كات
+Nescafe | Nescafé, نسكافيه, نسكافية
+Bonjorno | بونجورنو
+Chipsy | شيبسي, شيبسى
+Edita | ايديتا
+Molto | مولتو
+Rich Bake | ريتش بيك
+Sunshine | صن شاين
+Knorr | كنور
+Maggi | ماجي
+Dreem | دريم
+Royal | رويال
+Isis | ايزيس
+Wadi Food | وادي فود
+Al Watania | الوطنية, الوطنيه
+Atyab | اطياب, أطياب
+Kellogg's | Kelloggs
+Johnson's | Johnson, Johnsons
+Hellmann's | Hellmanns
+Spinneys | Spinneys Supreme, Spinneys Supermarket
+Hyperone | HyperOne Fresh Food
+Seoudi | Seoudi Supermarket
+AMR | A.M.R, Amr
+Al Wahaa | Al Waha, El Waha
+Zanaty | Zanetti, Al Zanaty
+Green Cola | Greencola
+Star Pasta | Star
+Haagen-Dazs | Haagen Daz, Hagen Daz, Häagen-Dazs
+Titania |
+John West |
+Toren |
+Ever Pure |
+Haj Arafa |
+Fini |
+Adidas |
+Kuhne |
+Halo |
+Scrunch |
+Moko |
+Wunder |
+Lite Bite |
+Ritter Sport |
+Cantu |
+Revlon |
+Norshek |
+Fayda |
+Sacla |
+Balance |
+Chill Out | Chillout
+Yupi |
+Shaheen | شاهين
+Damla |
+Kanawaty |
+Lock & Lock | LocknLock, Lock Lock
+Old Spice |
+Starbucks | ستاربكس
+Batchelors |
+Spontex |
+Sistema |
+Be Good |
+Dr. Beckmann |
+Cleo |
+Magic Chef |
+Delicia |
+Smoochy |
+Chew Chew |
+Young Angus |
+Amica |
+Romana |
+Yumochi |
+Spicy Trade |
+Ticas |
+Hershey's | Hersheys
+Segafredo |
+JoJo |
+Gro |
+Monin |
+Kik |
+Lago |
+Adam Garden |
+Refuel |
+Samyang |
+Illy |
+Beter |
+CR7 |
+Locken |
+Pastazara | Pasta Zara
+Al Yemeni | اليمني
+San Benedetto |
+Sanosan |
+Yalla |
+Mogu Mogu |
+Reese's |
+Fit Bar |
+Areej |
+Al Asdekaa | Alasdekaa, الاصدقاء
+Foster Clark | Foster Clark's
+Gemon |
+Belco |
+Vinut |
+Langnese |
+Tescoma |
+Carmencita |
+Ben's Original |
+Taylors |
+Tabi3y |
+Big Babol |
+Ponti |
+Dr Pepper |
+Waterkind |
+Freez |
+Mecca & Medina |
+Lamb Weston |
+Siafa |
+Hollinger |
+Tangle Teezer |
+Freshroots | Fresh Roots
+Hossam |
+Lady Speed Stick |
+Delicio |
+Aqua Premium |
+Crush |
+Nachitos |
+El Almendro |
+Grazel |
+De Cecco |
+Kimbo |
+Arrow |
+Tabali |
+Orgakera |
+Alpro |
+Woof & Fetch |
+Frank's |
+Top Sweet |
+Garofalo |
+Alicafe |
+Tusca |
+Mission |
+Al Andalus | الاندلس
+Nobby |
+Castania |
+Al Batal | البطل
+Karmela |
+Bonomi |
+El Balad |
+Milkato |
+Lay's | Lays, ليز
+Bibigo |
+Bonne Maman |
+Liguori |
+Trolli |
+Bazooka |
+Attiki |
+Mazaq |
+Byphasse |
+Tostatura |
+Fragata |
+La Spiga |
+Erko |
+St Michel |
+Cafekeyf |
+Wardy |
+Arkan |
+Hormuz |
+Nawon |
+Big Egg |
+Cobi Cobi |
+Ehrmann |
+Fresh Freeze |
+Ice Breakers |
+Poco Loco |
+Sunbites |
+Bruz |
+Leibniz |
+Mr Brown |
+Gusto |
+Riscossa |
+Juan Valdez |
+Rummana |
+Sweeto |
+Golden Mills |
+Shampero |
+Tabarak |
+Khalil Farms |
+Bakys |
+Bareso |
+Rose Garden |
+Sweetana |
+Go Nuts |
+Takis |
+Balocco |
+Panzani |
+Maille |
+Fever-Tree | Fever Tree
+Raslan |
+Cafe Crown |
+Dr. Schar |
+Mokate |
+Dodoni |
+Ben & Jerry's |
+Red Band |
+Toblerone |
+Villars |
+Kikkoman |
+Delish |
+Monini |
+Vesu |
+Linah Farms | Linah
+Tottis |
+Huggies | هاجيز
+Totchy |
+Jolly's |
+Batook |
+Hunter's | Hunter
+Shahy |
+Leta |
+Jacker |
+Torras |
+Violife |
+Colman's |
+Golden Breeze |
+Meelox |
+Wonderville |
+Bertagni |
+Lorenz |
+Frito |
+Bravo |
+Al Naeem | النعيم
+El Mazraa | المزرعة
+Horse Head |
+Greenfield |
+Las Vegan |
+Food House |
+Vivident |
+Torku |
+Ovo Naturelle | Ovo
+Mahmood |
+Goya |
+Movenpick |
+Virgilio | Vrgilio
+Garcia Baquero |
+Compass |
+Evian | افيان
+San Pellegrino |
+Badr Al Din | Badr El Din
+Farm Fresh |
+Egyptian Growers |
+Suntop | Sun Top
+Mafa |
+McVitie's | Mc Vities, McVities, Mcvities
+Abo El Walad | Abo Alwalad, Abou Al Walad, Abu Walad, Abo Walad, ابو الولد
+Oreo | اوريو
+Labanita |
+Al Ahram |
+Panda |
+Molped |
+Kiri |
+Italiano |
+Lino |
+Siwa |
+Safi |
+Kinder |
+Nutella |
+Rauch |
+Quaker |
+Bel |
+Puck |
+Teama |
+Faragello |
+Sabahy |
+Tiger |
+Todo |
+Lu |
+Lifebuoy |
+Harpic |
+Omo |
+Bref |
+Mr Muscle |
+Finish |
+Lactel |
+Activia |
+Greenland |
+El Kebir |
+Carrefour |
+Amazon Basics |

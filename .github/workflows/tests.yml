@@ -1,0 +1,42 @@
+name: tests
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: pip install -e ".[dev]" && playwright install --with-deps chromium
+      - run: |
+          export BROWSER_EXECUTABLE=$(python -c "from playwright.sync_api import sync_playwright as p; x=p().start(); print(x.chromium.executable_path); x.stop()")
+          python -m pytest -q -n 4 --tb=short 2>&1 | tee out.txt; code=${PIPESTATUS[0]}
+          python scripts/annotate.py out.txt; exit $code
+  windows:
+    # The part no Linux machine can check: the installer, the shortcuts, the hidden server and Shopping Chrome.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13"}
+      - name: Install by double-click
+        shell: cmd
+        env: {SHOPPER_NO_OPEN: "1"}
+        run: call "Install shopper.cmd" > out.txt 2>&1 & type out.txt & python scripts\annotate.py out.txt
+      - name: Start from the shortcut, restart, open Shopping Chrome, stop
+        shell: bash
+        run: |
+          .venv/Scripts/python.exe scripts/windows/smoke.py > out.txt 2>&1; code=$?
+          cat out.txt; python scripts/annotate.py out.txt; exit $code
+      - name: Tests
+        shell: bash
+        run: |
+          .venv/Scripts/python.exe -m pip install -q -e ".[dev]"
+          .venv/Scripts/python.exe -m pytest -q -n 4 --tb=short > out.txt 2>&1; code=$?
+          cat out.txt; python scripts/annotate.py out.txt; exit $code
