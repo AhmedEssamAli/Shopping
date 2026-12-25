@@ -7,6 +7,10 @@ categories, and each sub-category pages its items (20 per page) with title, pric
 originalPrice, sku and stockAmount. talabat's web has no item search for these shops, so
 the adapter snapshots each branch catalogue at most once per ``max_age_hours`` and
 searches it locally. talabat Mart is ~9,000 items (~550 requests, ~3.5 min).
+
+Since 2026-12-25 talabat answers item requests from the cloud with a bot check (Cloudflare, 403); the shop list and the
+menus still come. shopper does not go around it: the download stops at the first one and waits BLOCK_PAUSE. Prices that
+could not be read again keep the day they were read (``at`` on the item) and are dropped after KEEP_OLD.
 """
 from __future__ import annotations
 
@@ -31,7 +35,13 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 # back off on 429 / 5xx.
 REQUEST_GAP_S = 0.3
 RETRIES = 6
+BLOCK_PAUSE = timedelta(hours=6)  # after a bot check, before asking again (`shopper refresh talabat` asks at once)
+KEEP_OLD = timedelta(days=7)  # a price that could not be read again for this long is not used any more
 _locks: dict[int, asyncio.Lock] = {}
+
+
+class Blocked(RuntimeError):
+    """talabat wants to see a person. Stop; never go around it."""
 
 
 def _download_lock() -> asyncio.Lock:
@@ -94,6 +104,8 @@ class TalabatShopAdapter(Adapter):
                 wait = r.headers.get("Retry-After", "")
                 await asyncio.sleep(float(wait) if wait.isdigit() else min(60.0, 3 * 2 ** attempt))
                 continue
+            if r.status_code == 403:
+                raise Blocked("talabat shows a bot check")
             r.raise_for_status()
             return r.json()["pageProps"]
         raise RuntimeError("unreachable")
@@ -118,13 +130,20 @@ class TalabatShopAdapter(Adapter):
             return await self._refresh()
 
     async def _refresh(self) -> dict:
-        store, subs = self.parse_menu(await self._get("menu.json"))
+        old = self._snapshot or self._cached() or {}
+        blocked = False
+        try:
+            store, subs = self.parse_menu(await self._get("menu.json"))
+        except Blocked:
+            store, subs, blocked = old.get("store") or {}, [], True
         sem = asyncio.Semaphore(self.concurrency)
         items: dict[str, dict] = {}
         failed: list[str] = []
 
         async def page(cat: str, sub: str, n: int) -> int:
             async with sem:
+                if blocked:
+                    raise Blocked("stopped after a bot check")
                 got, pages = self.parse_items(await self._get("grocery-items.json", categorySlug=cat,
                                                               subCategorySlug=sub, page=n))
                 await asyncio.sleep(REQUEST_GAP_S)
@@ -133,27 +152,38 @@ class TalabatShopAdapter(Adapter):
             return pages
 
         async def sub_all(cat: str, sub: str) -> None:
+            nonlocal blocked
             try:
                 pages = await page(cat, sub, 1)
                 await asyncio.gather(*(page(cat, sub, n) for n in range(2, pages + 1)))
             except Exception as e:  # one broken aisle must not lose the rest
+                blocked = blocked or isinstance(e, Blocked)
                 failed.append(f"{cat}/{sub}")
                 log.debug("talabat %s %s/%s failed: %s", self.label, cat, sub, e)
 
         await asyncio.gather(*(sub_all(c, s) for c, s, _ in subs if c not in self.skip))
-        if failed:
-            old = self._snapshot or (json.loads(self.cache_path.read_text(encoding="utf-8"))
-                                     if self.cache_path.exists() else None)
-            for it in (old or {}).get("items", []):  # keep last known prices for aisles that failed
-                items.setdefault(str(it["sku"]), it)
-            log.warning("%s: %d of %d aisles failed this time (talabat rate limit?); kept older prices "
-                        "for those and will retry later.", self.label, len(failed), len(subs))
-        snap = {"fetched_at": now_utc().isoformat(), "store": store, "items": list(items.values()),
-                "failed": len(failed)}
+        now = now_utc()
+        if failed or blocked:
+            # Before 2026-12-25 a failed download gave old prices a new date. When most aisles had failed, no date is right.
+            undated = "blocked" not in old and old.get("failed", 0) > len(subs) / 2
+            for it in [] if undated else old.get("items", []):  # last known prices for aisles that failed
+                at = it.get("at") or old["fetched_at"]
+                if now - datetime.fromisoformat(at) < KEEP_OLD:
+                    items.setdefault(str(it["sku"]), {**it, "at": at})
+            log.warning("%s: %s; kept the older prices that have a date and will try again later.", self.label,
+                        "talabat shows a bot check" if blocked else f"{len(failed)} of {len(subs)} aisles failed (talabat rate limit?)")
+        snap = {"fetched_at": now.isoformat(), "store": store, "items": list(items.values()),
+                "failed": len(failed), "aisles": len(subs), "blocked": blocked}
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         self.cache_path.write_text(json.dumps(snap, ensure_ascii=False), encoding="utf-8")
         log.info("%s snapshot: %d items", self.label, len(items))
         return snap
+
+    def _cached(self) -> dict | None:
+        return json.loads(self.cache_path.read_text(encoding="utf-8")) if self.cache_path.exists() else None
+
+    def _paused(self, snap: dict) -> bool:
+        return bool(snap.get("blocked")) and now_utc() - datetime.fromisoformat(snap["fetched_at"]) < BLOCK_PAUSE
 
     def _is_fresh(self, snap: dict | None) -> bool:
         """Fresh = recent and complete. A snapshot with failed aisles is retried (in the background)."""
@@ -168,7 +198,7 @@ class TalabatShopAdapter(Adapter):
         comparison. ``wait=True`` (start-up warm-up) waits for it instead.
         """
         if self._snapshot is None and self.cache_path.exists():
-            self._snapshot = json.loads(self.cache_path.read_text(encoding="utf-8"))
+            self._snapshot = self._cached()
         downloading = self._bg is not None and not self._bg.done()
         if self._snapshot is None:
             if not downloading:
@@ -180,7 +210,7 @@ class TalabatShopAdapter(Adapter):
                 raise RuntimeError(f"{self.label}: catalogue download failed; see the log, then retry.")
             raise RuntimeError(f"{self.label}: catalogue still downloading (first run). "
                                "Try again in a few minutes, or run `shopper refresh talabat` once.")
-        if not self._is_fresh(self._snapshot) and not downloading:
+        if not self._is_fresh(self._snapshot) and not self._paused(self._snapshot) and not downloading:
             self._bg = asyncio.create_task(self._refresh_bg())
         return self._snapshot
 
@@ -192,11 +222,14 @@ class TalabatShopAdapter(Adapter):
 
     # ---- Adapter -------------------------------------------------------------
     def offers_from(self, snap: dict) -> list[Offer]:
-        at = datetime.fromisoformat(snap["fetched_at"])
+        read, now = datetime.fromisoformat(snap["fetched_at"]), now_utc()
         base = f"{SITE}/{self.branch_id}/{self.branch_slug}/product"
         out = []
         for it in snap["items"]:
             if it.get("price") is None:
+                continue
+            at = datetime.fromisoformat(it["at"]) if it.get("at") else read
+            if it.get("at") and now - at >= KEEP_OLD:
                 continue
             reg = it.get("originalPrice")
             out.append(Offer(
@@ -212,13 +245,25 @@ class TalabatShopAdapter(Adapter):
         if not want:
             return []
         scored = []
-        for o in self.offers_from(await self.snapshot()):
+        snap = await self.snapshot()
+        offers = self.offers_from(snap)
+        if not offers and (snap.get("failed") or snap.get("blocked")):  # no prices is not the same as "does not sell it"
+            raise RuntimeError(self.warning() or "talabat did not send this shop's prices. shopper tries again with the next search.")
+        for o in offers:
             have = tokens(o.name)
             hit = sum(has_word(w, have) for w in want) / len(want)
             if hit >= 0.6:
                 scored.append((hit, o))
         scored.sort(key=lambda x: (-x[0], x[1].price))
         return [o for _, o in scored[: max(limit, 30)]]
+
+    def warning(self) -> str:
+        if not (self._snapshot or {}).get("blocked"):
+            return ""
+        dates = [o.fetched_at for o in self.offers_from(self._snapshot)]
+        kept = (f"The prices here are from {min(dates).astimezone():%d %b} or later, and are dropped after {KEEP_OLD.days} days."
+                if dates else "There are no usable prices for this shop now.")
+        return f"talabat shows a bot check, so shopper could not read new prices. {kept}"
 
     def live_fees(self) -> PlatformFees | None:
         store = (self._snapshot or {}).get("store")

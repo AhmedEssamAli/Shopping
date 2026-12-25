@@ -9,6 +9,7 @@ from .instashop import InstashopAdapter
 from .magento import gourmet, hyperone, seoudi, spinneys
 from .metro import MetroAdapter
 from .noon import NoonAdapter
+from .oscar import OscarAdapter
 from .quick import amazon_now, noon_minutes
 from .pending import HOME_URLS, PendingAdapter
 from .talabat import TalabatShopAdapter, list_shops
@@ -31,7 +32,7 @@ def build_adapters(settings: Settings, session: BrowserSession | None, book: Pri
     """Every platform in config/platforms.toml, live or not. ``book``: prices typed in from apps."""
     at = (settings.area_lat, settings.area_lon)
     out: dict[str, Adapter] = {"gourmet": gourmet(), "seoudi": seoudi(at, (settings.platforms.get("seoudi").options or {}).get("area", "") if settings.platforms.get("seoudi") else ""), "spinneys": spinneys(at),
-                               "hyperone": hyperone(), "metro_markets": MetroAdapter(), **talabat_shops(settings)}
+                               "hyperone": hyperone(), "metro_markets": MetroAdapter(), "oscar": OscarAdapter(), **talabat_shops(settings)}
     if session is not None:
         out["amazon_eg"] = AmazonEgAdapter(session)
         out["noon"] = NoonAdapter(session)

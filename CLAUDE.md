@@ -46,6 +46,7 @@ Browser tests use Chromium at `/opt/pw-browsers/chromium` (override with `BROWSE
 ## Traps
 
 - noon, Amazon, noon Minutes, Amazon Now and Instashop answer only from the owner's PC. A cloud session cannot test them live; use fixtures and ask for a `shopper ... --debug` folder.
+- talabat shows a bot check on item pages from the cloud (2026-12-25): stop there (`Blocked`), never go around it. A price that could not be read again keeps its own date (`at`). `Adapter.warning()` says what is wrong with a shop that still answered.
 - `desktop.py` and `*.cmd` run on Windows only. GitHub Actions checks them (`scripts/windows/smoke.py`); read the check's annotations for the log.
 - Keep the code valid for Python 3.11: no same-quote nesting inside f-strings.
 - `data/catalog.json` is built: edit `kinds.txt` or `brands.txt`, then run `scripts/build_catalog.py build <folder>`. Never edit it by hand. It holds no product names or prices.

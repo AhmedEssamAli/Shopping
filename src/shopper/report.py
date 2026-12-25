@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from html import escape
 
 from .adapters import Adapter
@@ -32,11 +33,26 @@ def tip_line(settings: Settings, r) -> str | None:
 
 def snapshot_ages(result: CompareResult, older_than_min: int = 30) -> dict[str, str]:
     """Platforms whose offers were fetched well before this comparison (catalogue snapshots)."""
-    out = {}
+    seen: dict[str, datetime] = {}
     for r in result.items:
         for p, offers in r.candidates.items():
-            if offers and (result.created_at - offers[0].fetched_at).total_seconds() > older_than_min * 60:
-                out[p] = offers[0].fetched_at.astimezone().strftime("%d %b %H:%M")
+            first = min((o.fetched_at for o in offers), default=result.created_at)  # one catalogue can hold older aisles
+            if (result.created_at - first).total_seconds() > older_than_min * 60:
+                seen[p] = min(first, seen.get(p, first))
+    return {p: t.astimezone().strftime("%d %b %H:%M") for p, t in seen.items()}
+
+
+OLD_HOURS = 30  # a daily catalogue is at most a day old; after this it could not be read again
+
+
+def old_prices(result: CompareResult, prop: Proposal, settings: Settings) -> str:
+    """The shops of a plan whose prices are days old, for a warning on the plan itself. Prices you typed in have their own note."""
+    dates: dict[str, datetime] = {}
+    for m in prop.assignments.values():
+        cfg, at = settings.platforms.get(m.offer.platform), m.offer.fetched_at
+        if (result.created_at - at).total_seconds() > OLD_HOURS * 3600 and not (cfg and cfg.status == "app"):
+            dates[m.offer.platform] = min(at, dates.get(m.offer.platform, at))
+    return ", ".join(f"{label(settings, p)} ({at.astimezone():%d %b})" for p, at in dates.items())
     return out
 
 
@@ -114,6 +130,8 @@ def to_text(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
     else:
         names = " + ".join(label(settings, p) for p in best.platforms)
         out.append(f"\nBEST PLAN: {names} — {_egp(best.total)}")
+        if old_prices(result, best, settings):
+            out.append(f"Old prices, check them in the shop: {old_prices(result, best, settings)}")
         pending = [r.request.query for r in result.items if r.needs_pick]
         if pending:
             out.append(f"Not final: several products fit {len(pending)} line(s). Choose yours in the Full table: "
@@ -181,6 +199,8 @@ def to_chat(result: CompareResult, settings: Settings, adapters: dict[str, Adapt
                 out.append(f"Better value: <a href=\"{e(r.tip.offer.url)}\">{e(tip_line(settings, r))}</a>")
     if result.skipped:
         out.append("\n" + e(skipped_text(result, settings)))
+    if result.best and old_prices(result, result.best, settings):
+        out.append("\n<b>Old prices</b>, check them in the shop: " + e(old_prices(result, result.best, settings)))
     if result.unverified_fees:
         out.append("\nFees not counted yet: " + e(", ".join(label(settings, p) for p in result.unverified_fees)))
     for p, err in result.errors.items():
@@ -367,6 +387,9 @@ def _plan_html(result: CompareResult, prop: Proposal, settings: Settings, adapte
     unknown = [label(settings, p) for p in prop.platforms if p in result.unverified_fees]
     fee_note = (f"<p class='notice small'>{icon('circle-alert')}<span><b>Fees not known</b> for {escape(' and '.join(unknown))}, so they count as 0 here. "
                 "The real total can be higher.</span></p><!--fees-->") if unknown else ""
+    old = old_prices(result, prop, settings)
+    fee_note += (f"<p class='notice small'>{icon('clock')}<span><b>Old prices:</b> {escape(old)}. shopper could not read newer ones. "
+                 "Check them in the shop before you order.</span></p>") if old else ""
     order = sorted(prop.platforms, key=lambda p: -prop.subtotals[p])
     cost = {p: prop.subtotals[p] + prop.fees[p] for p in order}
     share = ("<div class=split aria-hidden=true>" + "".join(

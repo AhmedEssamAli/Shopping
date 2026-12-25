@@ -192,6 +192,9 @@ async def compare(
         await fast
     finally:
         fast.cancel()  # does nothing once they have all answered
+    for a in active:
+        if a.name in result.platforms and a.warning():
+            errors.setdefault(a.name, a.warning())
     if shelf:
         shelf.commit()
     return assemble(result, settings, adapters, learner=learner)

@@ -50,6 +50,17 @@ service_fee_pct = 0
 min_order = 0
 verified = false
 
+[oscar]
+# Oscar Grand Stores' own site (oscarstores.com). It lists New Cairo as a delivery region and says "Delivery within 2 Days".
+# Not verified: the delivery fee, the minimum order, and whether prices differ by branch.
+label = "Oscar"
+status = "live"
+enabled = true
+delivery_fee = 0
+service_fee_pct = 0
+min_order = 0
+verified = false
+
 [hyperone]
 # Public catalogue works, but no branch in New Cairo was found. Check the HyperOne app
 # with your address first, then set enabled = true.

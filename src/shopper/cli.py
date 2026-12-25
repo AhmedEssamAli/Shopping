@@ -183,7 +183,12 @@ async def _cmd_refresh(args) -> None:
             if not hasattr(a, "refresh"):
                 sys.exit(f"{n} has no catalogue to refresh.")
             snap = await a.refresh()
-            print(f"{a.label}: {len(snap['items'])} items saved at {snap['fetched_at']}")
+            old = sum(1 for i in snap["items"] if i.get("at"))
+            print(f"{a.label}: {len(snap['items']) - old} prices read now, {old} older ones kept, "
+                  f"{snap.get('failed', 0)} of {snap.get('aisles', '?')} aisles failed")
+            if snap.get("blocked"):  # the check is for the whole site, so the other shops would get it too
+                sys.exit("STOPPED: talabat shows a bot check on this connection. shopper does not go around it, and did not "
+                         "ask for the other shops. It tries again by itself after 6 hours.")
     finally:
         await app.close()
 

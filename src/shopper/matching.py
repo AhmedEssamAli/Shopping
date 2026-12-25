@@ -28,7 +28,7 @@ VARIANT_WORDS = {
     "cream", "skimmed", "semi", "half", "full", "fat", "0", "decaf",
     # flavours
     "vinegar", "chili", "chilli", "ranch", "tomato", "cheese", "bbq", "ketchup", "lemon",
-    "onion", "sour", "hot", "sweet", "salted", "unsalted", "honey", "mint", "orange", "apple",
+    "onion", "quail", "rayeb", "rayb", "kefir", "buttermilk", "sour", "hot", "sweet", "salted", "unsalted", "honey", "mint", "orange", "apple",
 }
 ACCEPT_SCORE = 75.0
 _TOKEN_MATCH = 85

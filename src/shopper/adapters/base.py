@@ -33,5 +33,9 @@ class Adapter(ABC):
         """Fees the platform itself reported (better than config), if the adapter knows them."""
         return None
 
+    def warning(self) -> str:
+        """What is wrong with this shop's prices although it answered; empty when nothing is."""
+        return ""
+
     async def close(self) -> None:
         return None

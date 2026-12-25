@@ -92,12 +92,16 @@ def shops_html(core: App, q: str) -> str:
                     f"{', last worked ' + when(h['ok']) if h['ok'] else ''}. {escape(h['error'])}</div>")
         return f"<div class='small muted'>Answered {when(h['ok'])}</div>"
 
+    def blocked(name: str) -> str:
+        said = core.adapters[name].warning() if name in core.adapters else ""
+        return f"<span class='small warn'><br>{escape(said)}</span>" if said else ""
+
     typed = [n for n in on if not n.startswith("talabat_")]
     insta = [n for n in typed if n.startswith("instashop_")]
     typed = sorted((n for n in typed if n not in insta), key=lambda n: (core.settings.platforms[n].fees.verified, n))
     tal = [n for n in on if n.startswith("talabat_")]
     fold = lambda title, rows, n: (f"<details class=choose><summary>{title} ({n})</summary>{rows}</details>") if n else ""  # noqa: E731
-    talabat = "".join(f"<p><b>{escape(label(core.settings, n))}</b>{note(n)}</p>" for n in tal)
+    talabat = "".join(f"<p><b>{escape(label(core.settings, n))}</b>{note(n)}{blocked(n)}</p>" for n in tal)
     return (f"<h2 id=fees>{icon('truck')}Shops and fees</h2><form method=post action='/fees{q}' class=panel><p class=hint"
             f">Copy the numbers from one checkout per shop. The cheapest plan is only right when these are "
             f"right. Leave the delivery fee empty when you do not know it; type 0 when it is free.</p>"
