@@ -220,6 +220,10 @@ class TalabatShopAdapter(Adapter):
         except Exception:
             log.exception("talabat background refresh failed; keeping the old snapshot")
 
+    def titles(self) -> list[str]:
+        """The product names shopper has of this shop now."""
+        return [i["title"] for i in (self._snapshot or {}).get("items", [])]
+
     # ---- Adapter -------------------------------------------------------------
     def offers_from(self, snap: dict) -> list[Offer]:
         read, now = datetime.fromisoformat(snap["fetched_at"]), now_utc()

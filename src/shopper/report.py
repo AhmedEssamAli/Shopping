@@ -813,7 +813,8 @@ def skipped_html(result: CompareResult, settings: Settings, chance: list[str], b
     if not result.skipped:
         return ""
     n, names = len(result.skipped), escape(", ".join(label(settings, p) for p in result.skipped))
-    count = f"{n} Instashop shop{'s' if n != 1 else ''}"
+    kind = "Instashop shop" if all(p.startswith("instashop_") for p in result.skipped) else "slow shop"
+    count = f"{n} {kind}{'s' if n != 1 else ''}"
     button = _button(base + "/rest", q, "Search it now" if n == 1 else "Search them now", {}, "quiet small", "search") if base else ""
     if chance and not (result.excluded or result.brands):  # with a filter on, the plan is not the best one by your own choice
         text = (f"<b>{'It' if n == 1 else f'{len(chance)} of them'} could win now.</b> {count} {'was' if n == 1 else 'were'} not searched, and this "

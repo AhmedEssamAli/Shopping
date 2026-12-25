@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from functools import partial
+
 from ..browser import BrowserSession
 from ..config import Settings
 from .amazon_eg import AmazonEgAdapter
@@ -13,15 +15,17 @@ from .oscar import OscarAdapter
 from .quick import amazon_now, noon_minutes
 from .pending import HOME_URLS, PendingAdapter
 from .talabat import TalabatShopAdapter, list_shops
+from .talabat_pages import TalabatPageAdapter
 
 
-def talabat_shops(settings: Settings) -> dict[str, TalabatShopAdapter]:
+def talabat_shops(settings: Settings, session: BrowserSession | None = None) -> dict[str, TalabatShopAdapter]:
     out = {}
     for name, p in settings.platforms.items():
         o = p.options
         if not o.get("talabat_branch"):
             continue
-        out[name] = TalabatShopAdapter(
+        pages = o.get("in_chrome") and session is not None  # read its pages in Shopping Chrome, not the data route
+        out[name] = (partial(TalabatPageAdapter, session=session) if pages else TalabatShopAdapter)(
             name=name, label=p.label, area_id=int(o["area_id"]), branch_id=int(o["branch_id"]),
             branch_slug=o["slug"], cache_dir=settings.home / "cache",
             max_age_hours=float(o.get("max_age_hours", 24)), skip_categories=tuple(o.get("skip_categories", ())))
@@ -32,7 +36,7 @@ def build_adapters(settings: Settings, session: BrowserSession | None, book: Pri
     """Every platform in config/platforms.toml, live or not. ``book``: prices typed in from apps."""
     at = (settings.area_lat, settings.area_lon)
     out: dict[str, Adapter] = {"gourmet": gourmet(), "seoudi": seoudi(at, (settings.platforms.get("seoudi").options or {}).get("area", "") if settings.platforms.get("seoudi") else ""), "spinneys": spinneys(at),
-                               "hyperone": hyperone(), "metro_markets": MetroAdapter(), "oscar": OscarAdapter(), **talabat_shops(settings)}
+                               "hyperone": hyperone(), "metro_markets": MetroAdapter(), "oscar": OscarAdapter(), **talabat_shops(settings, session)}
     if session is not None:
         out["amazon_eg"] = AmazonEgAdapter(session)
         out["noon"] = NoonAdapter(session)

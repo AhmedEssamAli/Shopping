@@ -32,7 +32,8 @@ Closing the window does not stop shopper, because the phone still needs it. **Se
 | **Metro Markets** (own site) | **live**, tested 2026-10-20 | its public search page; delivery to your address not verified |
 | **Oscar** (own site) | **live**, tested 2026-12-25 from the cloud | its own search box, no login; 1 to 10 seconds a search. It lists New Cairo as a delivery region and says "Delivery within 2 Days". Delivery fee, minimum order, and whether prices differ by branch: not verified |
 | HyperOne | built, **off by default** | public Magento catalogue; no New Cairo branch found, so check the app before you enable it |
-| **talabat grocery shops**: talabat Mart, Carrefour, Spinneys, Metro, Lulu, Zaher Dairy, The Grove, Zidan (79 shops deliver to Tagammoa 5) | **live** on 2026-10-18; **a bot check from the cloud** on 2026-12-25, not known on the home PC | talabat's own data routes, no login; each shop's catalogue is saved daily and searched locally; delivery fee and minimum order come live from talabat |
+| **talabat Mart, Carrefour** (talabat) | **built 2026-12-25, not yet tested on the home PC** | Shopping Chrome: shopper opens the aisle of the item and reads the products in the page. See "talabat shops" below |
+| Other talabat shops: Spinneys, Metro, Lulu, Zaher Dairy, The Grove, Zidan (79 shops deliver to Tagammoa 5) | **no prices**: a bot check from the cloud and on the home PC, 2026-12-25 | talabat's own data routes, no login. They worked on 2026-10-18. shopper tries again every 6 hours; delivery fee and minimum order still come live from talabat |
 | noon | **search live on the home PC**, tested 2026-10-19; cart push rebuilt, not yet verified live | Shopping Chrome. Cart push presses Add to Cart on the product page; noon refused shopper's direct cart call (HTTP 403). On a failed search, shopper saves the page to `~/.shopper/captures/noon/failed-search-*`; send that folder |
 | Amazon.eg | **search and cart push live on the home PC**, tested 2026-10-19 | Shopping Chrome. Cart push opens each product and presses Add to Cart. Amazon's cart-link form did not add items on .eg, so shopper no longer shows it |
 | Instashop shops (Mahmoud ElFar by default) | **search live on the home PC**, tested 2026-10-19 | reads the shop page in Shopping Chrome. shopper types the query, presses Enter and reads the results popup (verified from your dump). The popup has no product links, so offers link to the shop page. The product tiles are verified from your capture. Instashop encrypts its API and requires reCAPTCHA, and shopper does not bypass either |
@@ -248,9 +249,16 @@ Run step 2 again when your address or Instashop's shops change. Without `--save`
 
 ## talabat shops
 
-`shopper talabat-shops` lists every grocery shop talabat delivers from to your area, with its fee and minimum order, and prints a ready line for each. Paste lines into `shops = [...]` under `[talabat]` in `config/platforms.toml` to compare more shops. Each shop's catalogue (1,000 to 9,000 items) downloads in the background when `shopper serve` starts and again once a day, so searches stay instant. `shopper refresh talabat` forces it now. On a fresh install, run it once before your first search. It downloads one shop at a time, politely: about 10–15 minutes for eight shops. While a shop is still downloading, searches skip it and say so.
+`shopper talabat-shops` lists every grocery shop talabat delivers from to your area, with its fee and minimum order, and prints a ready line for each. Paste lines into `shops = [...]` under `[talabat]` in `config/platforms.toml` to compare more shops. **talabat Mart and Carrefour are read in Shopping Chrome** (`in_chrome = true` on their line), because talabat answers shopper's own item requests with a bot check while its pages open normally in Chrome:
+- shopper opens only the aisle of the item, for example `milk/fresh-milk`, and keeps it for a day. `src/shopper/data/talabat_aisles.txt` says which aisle holds what.
+- It opens one talabat page at a time, with a pause. A first look at an item takes several pages of 20 products, so these two shops are searched only while they can still beat the plan, like Instashop.
+- It reads at most 10 pages of an aisle (200 products). The notes of the plan say when an aisle was read only in part.
+- At a bot check it stops for both shops and waits 6 hours. It does not click, answer or go around the check. Prices read in the last 7 days are used, with their date.
+- To test it: `shopper search "Juhayna full cream milk 1L" --platforms talabat_793312,talabat_743103 --debug`. It saves the page to `~/.shopper/captures/talabat_<id>/`.
 
-**When talabat shows a bot check** (seen from the cloud on 2026-12-25), shopper does not go around it:
+For the other talabat shops, each shop's catalogue (1,000 to 9,000 items) downloads in the background when `shopper serve` starts and again once a day, so searches stay instant. `shopper refresh talabat` forces it now. On a fresh install, run it once before your first search. It downloads one shop at a time, politely: about 10–15 minutes for eight shops. While a shop is still downloading, searches skip it and say so.
+
+**When talabat shows a bot check** (seen from the cloud and on the home PC on 2026-12-25), shopper does not go around it:
 - The download stops at once and is tried again after 6 hours. `shopper refresh talabat` tries at once and says how many prices it read.
 - Prices that could not be read again keep the day they were read, for at most 7 days. When the best plan uses one, the plan says **Old prices**, with the shop and the date.
 - A shop with no usable price is reported as a problem, not as "does not sell it".
@@ -337,7 +345,7 @@ Use any name from `shopper platforms`. A window opens. Search for one item, open
 
 ```
 src/shopper/
-  adapters/        magento.py (Gourmet, Seoudi, Spinneys, HyperOne) · metro.py · oscar.py · talabat.py (any talabat shop)
+  adapters/        magento.py (Gourmet, Seoudi, Spinneys, HyperOne) · metro.py · oscar.py · talabat.py (any talabat shop) · talabat_pages.py (talabat Mart, Carrefour in Chrome)
                    noon.py · amazon_eg.py · quick.py (noon Minutes, Amazon Now) · instashop.py
                    appshop.py (Breadfast, Rabbit) · pending.py
   app.py           every open comparison and its order state, shared by the bot and the page
@@ -366,7 +374,7 @@ src/shopper/
   bot.py · web.py · pwa.py (phone app) · cli.py · stats.py
   store.py         SQLite: lists, price history, backups
   saved.py         keeps open comparisons across restarts
-tests/             312 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
+tests/             320 tests, run on Linux and Windows at every push; Magento fixtures are real responses captured 2026-10-18
 ```
 
 The item tree is rebuilt with `python scripts/build_catalog.py fetch <folder>` (about 15 minutes, public catalogues only) and then `build <folder>` (seconds).

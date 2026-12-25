@@ -1,0 +1,130 @@
+# Which talabat aisles hold each kind of item. "kind, kind: aisle, aisle", the most likely aisle first.
+# An aisle is the last part of its address on talabat.com, or "category/aisle" when two categories use one name.
+# Shops use different aisles, so a line names all of them. shopper reads the first one the shop has, and the next one only
+# when that aisle has no product with every word of the line. "a + b": read both, because one kind is spread over them.
+
+milk: fresh-milk + long-life-milk
+flavoured milk: long-life-milk, fresh-milk
+plant milk: milk-alternatives
+milk powder: powdered-milk
+condensed milk: evaporated-milk, baking-ingredients
+eggs: eggs
+yogurt, greek yogurt, drinking yogurt, labneh: yoghurts-labneh, cheese-labneh
+butter: butter
+ghee: ghee
+cooking cream: cream
+cheese, feta cheese, mozzarella, cheddar, gouda, roumy cheese, halloumi, parmesan, brie: dairy-eggs/cheese, cheese-labneh
+cream cheese, cheese slices, cottage cheese: dairy-eggs/cheese, cheese-labneh
+
+rice: rice
+pasta: pastas
+noodles, soup, stock cubes: noodles-soups, spices-seasonings
+flour, breadcrumbs, baking powder, baking mix: baking-ingredients
+oats, breakfast cereal: cereals
+quinoa, bulgur, lentils, chickpeas: pulses-grains, canned-vegetables
+beans: fava-bean, pulses-grains, canned-vegetables
+popcorn: popcorn, pulses-grains
+
+olive oil: olive-oil
+cooking oil: frying-oil
+vinegar: salad-dressings-vinegar
+tomato paste, pasta sauce: sauces-pastes, pizza-pasta-sauces, sauces
+ketchup, mayonnaise, mustard, hot sauce, sauce: sauces, salad-dressings-vinegar
+tahini, halawa, molasses: halawa, jam-halawa, spreads
+salt: salt
+pepper, spices: spices-seasonings
+sugar, sweetener: sugar-sweeteners
+olives, pickles: pickles-olives
+
+tuna, sardines: canned-seafood
+luncheon: canned-meat, deli-cuts
+canned corn, canned mushroom, hummus: canned-vegetables
+canned fruit: canned-fruit
+honey: honey, honey-jams
+jam: jams, honey-jams, jam-halawa
+peanut butter, chocolate spread: spreads
+
+tea: black-tea, tea
+green tea, herbal tea: green-herbal-tea, tea
+instant coffee, coffee mix, turkish coffee, coffee, coffee capsules: coffee
+hot chocolate: powdered-drinks
+coffee creamer: creamers
+
+water, sparkling water: water
+soft drink: soft-drinks
+juice: juices
+malt drink: malt-non-alcoholic, soft-drinks
+energy drink: sports-energy-drinks
+iced coffee: ready-to-drink, coffee
+iced tea: ready-to-drink, specialty-drinks
+syrup: syrups
+
+chips: chips-dips
+crackers: crackers-pretzels, biscuits
+rice cakes: rice-cakes-others, crackers-pretzels
+biscuits: biscuits
+wafer: biscuits, chocolate
+chocolate: chocolate
+candy, gum: candy-gums
+protein bar, protein powder: protein
+cake: cakes
+oriental sweets: fresh-bakes-pastries, chilled-desserts
+ice cream: cups-tubs, bars-cones-sticks
+dates, dried fruit: dates-dried-fruit
+nuts, seeds: seeds-nuts
+
+bread: toast, flatbread
+toast: toast
+buns: buns-rolls
+tortilla wraps: flatbread, packed-bakery
+croissant: fresh-bakes-pastries, packed-bakery, cakes
+
+minced beef, beef, liver: beef-veal, frozen-food/meat
+lamb: lamb-goat, beef-veal
+chicken, turkey, duck: chicken-poultry, chicken-and-poultry, poultry
+fish, shrimp, seafood: fish-seafood, frozen-food/seafood
+smoked fish: fish-seafood, deli-cuts
+sausages, burger, kofta: frozen-food/meat, chicken-and-poultry, poultry
+nuggets: chicken-and-poultry, poultry, frozen-food/ready-meals
+cold cuts: deli-cuts
+frozen fries: fries
+frozen vegetables, frozen fruit: frozen-food/fruit-and-veg
+pizza, ready meal, samosa: frozen-food/ready-meals
+puff pastry: bakery-desserts
+
+apple, banana, orange, mandarin, mango, strawberry, grapes, berries, watermelon, peach, pear: fresh-fruit + best-in-season
+guava, pomegranate, pineapple, kiwi, avocado, fig, coconut, fruit: fresh-fruit + best-in-season
+lemon: fresh-fruit, fresh-vegetables
+tomato, potatoes, onion, garlic, cucumber, carrot, capsicum, eggplant, zucchini, cabbage, okra, mushroom, green beans, vegetables: fresh-vegetables
+lettuce, spinach, molokhia, herbs: herbs-leafy-greens, fresh-vegetables
+
+laundry detergent, fabric softener, stain remover: laundry
+dishwashing liquid, dishwasher tablets, sponge: dishwashing, cleaning-supplies
+floor cleaner, toilet cleaner, glass cleaner, cleaner, mop: cleaning-supplies
+air freshener, insecticide: cleaning-supplies, home-maintenance
+toilet paper, kitchen towel, facial tissues: tissues-paper-rolls
+aluminium foil, cling film, food bags: food-storage-wraps
+garbage bags: garbage-bags
+disposable cups: disposable-tableware
+batteries, light bulb, lighter: home-maintenance, home-supplies-accessories
+food container, kitchen tools: kitchen-dining, home-supplies-accessories
+
+shampoo, conditioner, hair styling: hair-care
+shower gel, body scrub, soap, hand wash, hand sanitizer, body lotion: skin-body-care
+toothpaste, toothbrush, mouthwash: oral-care
+deodorant: deodorants
+perfume: perfumes
+shaving: shaving-hair-removing
+face cream, sunscreen: face-care, skin-body-care
+makeup: makeup
+sanitary pads: feminine-care
+cotton: face-care, baby-hygiene
+vitamins, first aid: pharmacy
+
+diapers: diapers
+baby wipes, baby care: baby-hygiene
+baby formula: baby-formula
+baby food: baby-food
+cat food: cat-food
+dog food: dog-food
+cat litter: pet-care/hygiene

@@ -27,6 +27,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .app import HOUSEHOLD, App
+from .adapters.talabat_pages import TalabatPageAdapter
 from .browser import capture, login
 from .catalog import grow
 from .config import load_settings
@@ -180,6 +181,9 @@ async def _cmd_refresh(args) -> None:
         names = [n for n in app.adapters if n.startswith("talabat_")] if args.platform == "talabat" else [args.platform]
         for n in names:
             a = app.adapters.get(n)
+            if isinstance(a, TalabatPageAdapter):
+                print(f"{a.label}: read in Shopping Chrome, one aisle at a time, when a search needs it. Nothing to refresh.")
+                continue
             if not hasattr(a, "refresh"):
                 sys.exit(f"{n} has no catalogue to refresh.")
             snap = await a.refresh()
@@ -313,8 +317,8 @@ def names_seen(app, per_shop: int = 5000) -> list[str]:
     """Listing names this PC has seen: past searches and the talabat catalogues."""
     names = app.store.recent_names()
     for name, a in app.adapters.items():
-        if name.startswith("talabat_") and a._snapshot:
-            names += [i["title"] for i in a._snapshot["items"][:per_shop]]
+        if name.startswith("talabat_"):
+            names += a.titles()[:per_shop]
     return list(dict.fromkeys(names))
 
 

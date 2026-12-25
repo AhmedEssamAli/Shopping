@@ -124,9 +124,11 @@ skip_categories = ["tobacco"]
 verified = false            # fees come live from talabat per shop; values here are only a fallback
 # Shops to compare. `shopper talabat-shops` lists all that deliver to you (79 on 2026-10-18).
 # Each one becomes platform "talabat_<branch_id>". Fewer shops = faster daily refresh.
+# in_chrome = true: read the shop's own pages in Shopping Chrome, one aisle at a time, because talabat answers
+# shopper's own item requests with a bot check (2026-12-25).
 shops = [
-  {branch_id = 793312, slug = "talabat-mart-tagammoa-5-south-investors", label = "talabat Mart", min_order = 40},
-  {branch_id = 743103, slug = "carrefour-vitali-new-cairo", label = "Carrefour (talabat)", min_order = 150},
+  {branch_id = 793312, slug = "talabat-mart-tagammoa-5-south-investors", label = "talabat Mart", min_order = 40, in_chrome = true},
+  {branch_id = 743103, slug = "carrefour-vitali-new-cairo", label = "Carrefour (talabat)", min_order = 150, in_chrome = true},
   {branch_id = 678726, slug = "spinneys-tagammoa-5-auc-pirl", label = "Spinneys (talabat)", min_order = 85},
   {branch_id = 716108, slug = "metro-market-catalyst-m055", label = "Metro (talabat)", min_order = 85},
   {branch_id = 772757, slug = "lulu-hypermarket-tagammoa-5-hay-1", label = "Lulu (talabat)", min_order = 150},

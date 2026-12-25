@@ -10,11 +10,12 @@ Surveyed on 2026-10-20 for New Cairo / 5th Settlement. Probes ran from a cloud s
 | **Metro Markets (own site)** | Its search page (`/search?key=`) | **New, live.** Its Store Locator lists Fifth Settlement. Your delivery address and fee are not verified |
 | **Oscar Grand Stores (own site)** | The site's search box (`POST /search`), checked 2026-12-25 | **New, live.** Its certificate works again. No login. New Cairo is a delivery region; fee and minimum order not verified. Not in talabat's list for this area |
 | **HyperOne** | Public Magento catalogue (`mcprod.hyperone.com.eg/graphql`) | **New, off by default.** No New Cairo branch found. Check the app, then set `enabled = true` in `config/platforms.toml` |
-| talabat shops: talabat Mart, Carrefour, Spinneys, Metro, Lulu, Zaher Dairy, The Grove, Zidan | talabat's data routes, catalogue saved daily | Live |
+| talabat Mart, Carrefour (talabat) | Their talabat pages in Shopping Chrome, one aisle at a time | Built 2026-12-25; not yet tested on the home PC |
+| Other talabat shops: Spinneys, Metro, Lulu, Zaher Dairy, The Grove, Zidan | talabat's data routes, catalogue saved daily | No prices since talabat shows a bot check (2026-12-25) |
 | Amazon.eg | Shopping Chrome on the home PC | Live, with cart push |
 | noon | Shopping Chrome | Live search; cart push presses the product page button |
 | Instashop: Mahmoud ElFar (Mivida) | Shopping Chrome, results popup | Live search |
-| Mahmoud ElFar, other sources (2026-12-25) | talabat lists the Mivida branch 773426 for this area: fee 0, minimum EGP 200 | Not added: talabat shows a bot check from the cloud. Add it when `shopper refresh talabat` works on the home PC. Its own site (mahmoudelfar.com) tells AI crawlers to stay out, so it is not used |
+| Mahmoud ElFar, other sources (2026-12-25) | talabat lists the Mivida branch 773426 for this area: fee 0, minimum EGP 200 | Not added: talabat shows a bot check. The home PC gets the check too (2026-12-25). Add it, with `in_chrome = true`, when talabat Mart works in Shopping Chrome. Its own site (mahmoudelfar.com) tells AI crawlers to stay out, so it is not used |
 | **noon Minutes** (minutes.noon.com) | Shopping Chrome; search URL, then the page's search box | Live search, tested on the home PC 2026-10-20. Fees from a real checkout |
 | **Amazon Now** (amazon.eg tez browse, `qcbrand=sAuWWBROaG`) | Shopping Chrome; its search page | Live search, tested on the home PC 2026-10-20. Fees from a real checkout |
 

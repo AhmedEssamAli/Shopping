@@ -47,6 +47,7 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 | Narrowing buttons, group answers, second choice, old choices checked | In a simulation on 40 typical lines, 7 questions instead of 11 |
 | Full cream counts as the ordinary milk | "milk 1L" no longer buys skimmed |
 | Instashop shops searched only while they can still win | About half the waiting time with 10 shops, in a simulation; the page names the shops left out |
+| talabat Mart and Carrefour, read aisle by aisle in Shopping Chrome | Two big shops back, if talabat keeps opening normally there |
 | Oscar, from its own site | One more large supermarket in New Cairo |
 | Old talabat prices keep their real date, and the plan says so | No price that looks newer than it is |
 | Restock list: learned from orders marked Done, sent once a week | You stop writing lists. Two purchases per item teach it, or type how long one lasts |
@@ -58,7 +59,7 @@ What was checked: all code in `src/`, the test suite, the pages at phone size wi
 2. **The repository is public.** It holds no address, token or cookie (searched), but it does show the delivery district.
 3. **The phone needs the PC awake, with shopper open.** After a restart of the PC, open shopper once, or turn on Settings > Start with Windows.
 4. **Price history grows without limit.** `shopper health` shows the size.
-5. **talabat may be blocked at home too.** From the cloud it shows a bot check (2026-12-25). `shopper refresh talabat` on the PC shows it.
+5. **talabat blocks shopper's own item requests**, from the cloud and at home (2026-12-25). talabat Mart and Carrefour are now read in Shopping Chrome; not yet tested on the PC. When that works, set `in_chrome = true` for more shops. When it shows a check there too, leave talabat out.
 
 ## Next, in order of value
 

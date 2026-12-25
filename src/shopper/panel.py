@@ -190,7 +190,7 @@ def app_html(core: App, q: str) -> str:
               f"watched price drops. On for {n} device{'s' if n != 1 else ''} now.</p></div><div class=do><button type=button class='quiet small' id=pushon "
               f"data-key='{notify.public_key(core.store)}'>Turn on</button></div></li></ul></div>"
             f"<h2 id=pc>{icon('monitor')}The home PC</h2><div class=panel><ul class=rows>"
-            + row("globe", "Shopping Chrome", "noon, Amazon and Instashop are read through it. shopper opens it minimised when a search needs it. "
+            + row("globe", "Shopping Chrome", "noon, Amazon, Instashop, talabat Mart and Carrefour are read through it. shopper opens it minimised when a search needs it. "
                   "This button brings it to the front of the PC.", action("chrome", "Open to sign in"))
             + start
             + row("moon", "Sleep", "The PC may sleep. Your phone reaches shopper only while it is awake." if not awake else
@@ -251,7 +251,7 @@ def register(api: FastAPI, core: App, check, q) -> None:
         p = progress(job)
         lines = "".join(f"<li><span>{escape(x)}</span><span class='muted small' data-line>{n} prices</span></li>"
                         for x, n in zip(job.lines, job.found))
-        slow = ("<p class='muted small'>An Instashop shop is searched only while it can still beat the plan, so the search can end before "
+        slow = ("<p class='muted small'>A slow shop (Instashop, talabat Mart, Carrefour) is searched only while it can still beat the plan, so the search can end before "
                 "all shops are finished.</p>" if not job.of and any(core.adapters[s].slow for s in job.shops if s in core.adapters) else "")
         body = (f"<div class='panel plan'><p class=lead><b id=answered>{p['answered']} of {p['shops']}</b> shops finished</p>"
                 f"<progress id=bar max={p['of']} value={p['steps']}></progress><p class='muted small' id=waiting role=status></p>"

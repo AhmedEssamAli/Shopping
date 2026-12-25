@@ -64,7 +64,7 @@ async def test_a_shop_that_cannot_win_is_left_out(tmp_path):
     assert second.best.total == 160 and "dear" not in second.platforms
     assert "Not searched: Dear. At its last known prices, even 10% lower, it does not beat this plan." in text
     page = TestClient(create_app(app)).get(f"/r/{rid}?t=k").text
-    assert "1 Instashop shop not searched, to save time." in page and "Search it now" in page
+    assert "1 slow shop not searched, to save time." in page and "Search it now" in page
     assert not any("dear" in r.candidates for r in second.items)  # half a shop would look like missing items
 
 
